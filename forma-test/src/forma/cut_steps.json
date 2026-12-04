@@ -1,0 +1,66 @@
+{
+ "prelude": "prelude.forma",
+ "chains": [
+  {
+   "start": "_shell",
+   "steps": [
+    {
+     "name": "_b1",
+     "expr": "_shell | cut(well(RF + 0.035, 1.05, YF, RF) | move({dx}, {dy}, {dz}))"
+    },
+    {
+     "name": "_b2",
+     "expr": "_b1 | cut(well(RF + 0.035, -1.05, YF, RF) | move({dx}, {dy}, {dz}))"
+    },
+    {
+     "name": "_b3",
+     "expr": "_b2 | cut(well(RR + 0.035, 0.99, YR, RR) | move({dx}, {dy}, {dz}))"
+    },
+    {
+     "name": "_b4",
+     "expr": "_b3 | cut(well(RR + 0.035, -0.99, YR, RR) | move({dx}, {dy}, {dz}))"
+    },
+    {
+     "name": "_b5",
+     "expr": "_b4 | cut(yzp(_intake_poly, 0.83, 1.33) | move({dx}, {dy}, {dz}))"
+    },
+    {
+     "name": "_b6",
+     "expr": "_b5 | cut(yzp(_intake_poly, -1.33, -0.83) | move({dx}, {dy}, {dz}))"
+    },
+    {
+     "name": "_dl",
+     "expr": "_b6 | intersect(yzp(_door_poly, 0.72, 1.30) | move({dx}, {dy}, {dz}))"
+    },
+    {
+     "name": "_dr",
+     "expr": "_dl | scale(-1, 1, 1) | move({dx}, {dy}, {dz})"
+    },
+    {
+     "name": "_b7",
+     "expr": "_b6 | cut(yzp(_door_big, 0.716, 1.30) | move({dx}, {dy}, {dz}))"
+    },
+    {
+     "name": "_b8",
+     "expr": "_b7 | cut(yzp(_door_big, -1.30, -0.716) | move({dx}, {dy}, {dz}))"
+    },
+    {
+     "name": "_gl",
+     "expr": "_bubble | intersect(yzp(_win, 0.48, 1.2) | move({dx}, {dy}, {dz}))"
+    },
+    {
+     "name": "_gr",
+     "expr": "_gl | scale(-1, 1, 1) | move({dx}, {dy}, {dz})"
+    },
+    {
+     "name": "_g1",
+     "expr": "_bubble | cut(yzp(_win_big, 0.48, 1.2) | move({dx}, {dy}, {dz}))"
+    },
+    {
+     "name": "_g2",
+     "expr": "_g1 | cut(yzp(_win_big, -1.2, -0.48) | move({dx}, {dy}, {dz}))"
+    }
+   ]
+  }
+ ]
+}

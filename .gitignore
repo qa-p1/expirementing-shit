@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.blend1
+node_modules/
+forma-test/out/*/work/
+forma-test/out/*/renders/turntable_frames/
+forma-test/vanta_x1_package.zip

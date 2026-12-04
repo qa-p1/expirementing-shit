@@ -1,0 +1,105 @@
+# =====================================================================
+#  VANTA X-1  -  fictional mid-engine hypercar, Forma-Pipe source
+#  Frame: X lateral (+X = car's left), Y longitudinal (front = -Y), Z up.
+#  Origin on the ground under the centre of the wheelbase. Units: metres.
+#  (post-processing converts to glTF Y-up / forward +Z)
+# =====================================================================
+
+# ---------- master dimensions ----------
+LEN = 4.65
+WID = 2.08
+HGT = 1.12
+WB = 2.75
+YF = -WB / 2                 # front axle
+YR = WB / 2                  # rear axle
+TWF = 0.265                  # 265/35 R20
+TWR = 0.345                  # 345/30 R21
+RIMF = 20 * 0.0254 / 2
+RIMR = 21 * 0.0254 / 2
+RF = RIMF + TWF * 0.35
+RR = RIMR + TWR * 0.30
+XWF = WID / 2 - TWF / 2 - 0.035
+XWR = WID / 2 - TWR / 2 - 0.012
+GAP = 0.004                  # panel gap
+DY0 = -0.95                  # door front
+DY1 = 0.02                   # door rear
+
+# ---------- helpers ----------
+def sgn(s) = s / (abs(s) + 0.0000001)
+# polygon in the YZ plane extruded along X from x0 to x1
+def yzp(poly, x0, x1) = extrude2d(poly, x0, x1) | rot(90, 0, 90)
+# polygon in the XZ plane extruded along Y
+def xzp(poly, y0, y1) = extrude2d(poly, y0, y1) | rot(90, 0, 0) | scale(1, -1, 1)
+
+# body cross-section: zb bottom, w half-width, zr rocker, zm max-width z, (ws,zs) shoulder,
+# (wf,zf) fender crest, (wi,zi) deck edge, zc centre-line height
+def sec(zb, w, zr, zm, ws, zs, wf, zf, wi, zi, zc) = [(0, zb), (0.45*w, zb), (w-0.07, zb+0.004), (w-0.012, zr), (w, zm), ((w+ws)/2, (zm+zs)/2), (ws, zs), (wf, zf), ((wf+wi)/2+0.02, (zf+zi)/2+0.015), (wi, zi), (0.55*wi, 0.65*zc+0.35*zi), (0, zc), (-0.55*wi, 0.65*zc+0.35*zi), (-wi, zi), (-(wf+wi)/2-0.02, (zf+zi)/2+0.015), (-wf, zf), (-ws, zs), (-(w+ws)/2, (zm+zs)/2), (-w, zm), (-w+0.012, zr), (-w+0.07, zb+0.004), (-0.45*w, zb)]
+
+# canopy bubble section: base half-width/z, roof half-width/z
+def can(bw, bz, rw, rz) = [(bw, bz), ((bw+rw)/2+0.06, bz+0.62*(rz-bz)), (rw, rz-0.015), (0, rz), (-rw, rz-0.015), (-(bw+rw)/2-0.06, bz+0.62*(rz-bz)), (-bw, bz), (0, bz-0.02)]
+
+# cambered airfoil (2n-2 points), chord c, thickness ratio th, camber cm, angle of attack aoa (deg)
+def afx(i, n) = ((1 - sgn(i - n + 0.5)) / 2) * i / (n - 1) + ((1 + sgn(i - n + 0.5)) / 2) * (2*n - 2 - i) / (n - 1)
+def afz(t, s, c, th, cm) = c * cm * sin(pi * t) - s * c * th * (1.4845*sqrt(t) - 0.63*t - 1.758*t*t + 1.4215*t*t*t - 0.5075*t*t*t*t)
+def foil(n, c, th, cm, aoa) = [(c*(afx(i,n)-0.5)*cos(aoa*pi/180) - afz(afx(i,n), sgn(i-n+0.5), c, th, cm)*sin(aoa*pi/180), c*(afx(i,n)-0.5)*sin(aoa*pi/180) + afz(afx(i,n), sgn(i-n+0.5), c, th, cm)*cos(aoa*pi/180)) for i in range(2*n-2)]
+
+# arc band (caliper outline) in the YZ plane: radius r0..r1, angles a0..a1 (deg), n points per side
+def arcr(i, n, r0, r1) = r0 + (r1 - r0) * (1 + sgn(i - n + 0.5)) / 2
+def arca(i, n, a0, a1) = (a0 + (a1 - a0) * (((1 - sgn(i - n + 0.5)) / 2) * i / (n - 1) + ((1 + sgn(i - n + 0.5)) / 2) * (2*n - 1 - i) / (n - 1))) * pi / 180
+def arcband(n, r0, r1, a0, a1) = [(arcr(i,n,r0,r1)*cos(arca(i,n,a0,a1)), arcr(i,n,r0,r1)*sin(arca(i,n,a0,a1))) for i in range(2*n)]
+
+# ---------- BODY (lofted monocoque) ----------
+# loft runs along its local Z = -Y (nose first); rot(90,0,0) maps it into the car frame
+_shell = loft([
+    (2.225, sec(0.17, 0.66, 0.19, 0.22, 0.64, 0.26, 0.58, 0.28, 0.36, 0.28, 0.28)),
+    (2.150, sec(0.12, 0.86, 0.15, 0.23, 0.84, 0.33, 0.78, 0.37, 0.42, 0.36, 0.35)),
+    (1.950, sec(0.11, 0.97, 0.15, 0.27, 0.95, 0.48, 0.88, 0.55, 0.46, 0.46, 0.44)),
+    (1.700, sec(0.11, 1.01, 0.16, 0.31, 0.99, 0.63, 0.90, 0.71, 0.48, 0.55, 0.53)),
+    (1.375, sec(0.11, 1.035, 0.17, 0.35, 1.02, 0.75, 0.905, 0.82, 0.50, 0.62, 0.59)),
+    (1.100, sec(0.11, 1.02, 0.17, 0.37, 1.00, 0.75, 0.89, 0.80, 0.52, 0.67, 0.65)),
+    (0.950, sec(0.11, 0.99, 0.17, 0.39, 0.97, 0.73, 0.87, 0.765, 0.62, 0.73, 0.70)),
+    (0.600, sec(0.11, 0.955, 0.17, 0.40, 0.94, 0.70, 0.84, 0.73, 0.66, 0.725, 0.42)),
+    (0.200, sec(0.11, 0.945, 0.17, 0.40, 0.93, 0.70, 0.84, 0.73, 0.66, 0.725, 0.42)),
+    (-0.150, sec(0.11, 0.96, 0.17, 0.41, 0.945, 0.74, 0.86, 0.775, 0.64, 0.76, 0.48)),
+    (-0.450, sec(0.11, 1.00, 0.17, 0.43, 0.985, 0.80, 0.895, 0.86, 0.60, 0.80, 0.70)),
+    (-0.900, sec(0.12, 1.035, 0.18, 0.45, 1.02, 0.86, 0.915, 0.92, 0.58, 0.81, 0.72)),
+    (-1.375, sec(0.13, 1.04, 0.20, 0.46, 1.025, 0.88, 0.92, 0.93, 0.58, 0.81, 0.72)),
+    (-1.800, sec(0.18, 1.03, 0.24, 0.48, 1.015, 0.87, 0.91, 0.91, 0.58, 0.81, 0.73)),
+    (-2.150, sec(0.28, 1.00, 0.32, 0.52, 0.985, 0.85, 0.88, 0.87, 0.57, 0.82, 0.79)),
+    (-2.425, sec(0.38, 0.955, 0.42, 0.55, 0.94, 0.82, 0.85, 0.83, 0.56, 0.815, 0.80))
+  ], segs=72)
+  | subsurf(2, crease=true)
+  | rot(90, 0, 0)
+
+# ---------- CANOPY (bubble glass) ----------
+GT = 0.007                   # glass thickness
+def cin(bw, bz, rw, rz) = can(bw - GT, bz - 0.03, rw - GT, rz - GT)
+_bub_out = loft([
+    (0.97, can(0.58, 0.735, 0.30, 0.80)),
+    (0.75, can(0.64, 0.73, 0.36, 0.90)),
+    (0.45, can(0.66, 0.725, 0.42, 1.06)),
+    (0.15, can(0.66, 0.725, 0.43, 1.12)),
+    (-0.15, can(0.645, 0.755, 0.41, 1.10)),
+    (-0.45, can(0.60, 0.80, 0.36, 1.03)),
+    (-0.75, can(0.57, 0.81, 0.22, 0.92))
+  ], segs=64) | subsurf(1)
+# inner bubble (offset by GT, extended past both ends) -> open-ended 7 mm glass skin
+_bub_in = loft([
+    (1.10, cin(0.58, 0.735, 0.30, 0.80)),
+    (0.97, cin(0.58, 0.735, 0.30, 0.80)),
+    (0.75, cin(0.64, 0.73, 0.36, 0.90)),
+    (0.45, cin(0.66, 0.725, 0.42, 1.06)),
+    (0.15, cin(0.66, 0.725, 0.43, 1.12)),
+    (-0.15, cin(0.645, 0.755, 0.41, 1.10)),
+    (-0.45, cin(0.60, 0.80, 0.36, 1.03)),
+    (-0.75, cin(0.57, 0.81, 0.22, 0.92)),
+    (-0.90, cin(0.57, 0.81, 0.22, 0.92))
+  ], segs=64) | subsurf(1)
+_bubble = _bub_out | cut(_bub_in) | rot(90, 0, 0)
+# ==== BOOLEAN CHAIN (cutter nudges {N:...} chosen by solve_cuts.py so every step passes --strict) ====
+_door_poly = [(DY0 + 0.02, 0.22), (DY0 - 0.03, 0.46), (DY0, 0.80), (DY1 - 0.02, 0.80), (DY1 + 0.03, 0.55), (DY1 - 0.06, 0.22)]
+_door_big = [(DY0 + 0.02 - GAP, 0.22 - GAP), (DY0 - 0.03 - GAP, 0.46), (DY0 - GAP, 0.80 + GAP), (DY1 - 0.02 + GAP, 0.80 + GAP), (DY1 + 0.03 + GAP, 0.55), (DY1 - 0.06 + GAP, 0.22 - GAP)]
+_intake_poly = [(0.10, 0.30), (0.80, 0.36), (0.80, 0.74), (0.20, 0.71)]
+_win = [(DY0 + 0.03, 0.70), (DY0 + 0.03, 0.98), (DY1 - 0.10, 1.03), (DY1 - 0.10, 0.70)]
+_win_big = [(DY0 + 0.03 - GAP, 0.69), (DY0 + 0.03 - GAP, 0.99), (DY1 - 0.10 + GAP, 1.04), (DY1 - 0.10 + GAP, 0.69)]
+def well(r, x, y, z) = cyl(r, 0.70, segs=48, axis=x, at=(x, y, z))

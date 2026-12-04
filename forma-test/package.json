@@ -1,0 +1,7 @@
+{
+  "name": "forma-test",
+  "private": true,
+  "type": "module",
+  "scripts": { "validate": "node src/validate.mjs" },
+  "dependencies": { "gltf-validator": "^2.0.0-dev.3.10" }
+}
