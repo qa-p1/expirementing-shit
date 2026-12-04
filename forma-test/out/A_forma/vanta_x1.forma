@@ -1,0 +1,246 @@
+# =====================================================================
+#  VANTA X-1  -  fictional mid-engine hypercar, Forma-Pipe source
+#  Frame: X lateral (+X = car's left), Y longitudinal (front = -Y), Z up.
+#  Origin on the ground under the centre of the wheelbase. Units: metres.
+#  (post-processing converts to glTF Y-up / forward +Z)
+# =====================================================================
+
+# ---------- master dimensions ----------
+LEN = 4.65
+WID = 2.08
+HGT = 1.12
+WB = 2.75
+YF = -WB / 2                 # front axle
+YR = WB / 2                  # rear axle
+TWF = 0.265                  # 265/35 R20
+TWR = 0.345                  # 345/30 R21
+RIMF = 20 * 0.0254 / 2
+RIMR = 21 * 0.0254 / 2
+RF = RIMF + TWF * 0.35
+RR = RIMR + TWR * 0.30
+XWF = WID / 2 - TWF / 2 - 0.035
+XWR = WID / 2 - TWR / 2 - 0.012
+GAP = 0.004                  # panel gap
+DY0 = -0.95                  # door front
+DY1 = 0.02                   # door rear
+
+# ---------- helpers ----------
+def sgn(s) = s / (abs(s) + 0.0000001)
+# polygon in the YZ plane extruded along X from x0 to x1
+def yzp(poly, x0, x1) = extrude2d(poly, x0, x1) | rot(90, 0, 90)
+# polygon in the XZ plane extruded along Y
+def xzp(poly, y0, y1) = extrude2d(poly, y0, y1) | rot(90, 0, 0) | scale(1, -1, 1)
+
+# body cross-section: zb bottom, w half-width, zr rocker, zm max-width z, (ws,zs) shoulder,
+# (wf,zf) fender crest, (wi,zi) deck edge, zc centre-line height
+def sec(zb, w, zr, zm, ws, zs, wf, zf, wi, zi, zc) = [(0, zb), (0.45*w, zb), (w-0.07, zb+0.004), (w-0.012, zr), (w, zm), ((w+ws)/2, (zm+zs)/2), (ws, zs), (wf, zf), ((wf+wi)/2+0.02, (zf+zi)/2+0.015), (wi, zi), (0.55*wi, 0.65*zc+0.35*zi), (0, zc), (-0.55*wi, 0.65*zc+0.35*zi), (-wi, zi), (-(wf+wi)/2-0.02, (zf+zi)/2+0.015), (-wf, zf), (-ws, zs), (-(w+ws)/2, (zm+zs)/2), (-w, zm), (-w+0.012, zr), (-w+0.07, zb+0.004), (-0.45*w, zb)]
+
+# canopy bubble section: base half-width/z, roof half-width/z
+def can(bw, bz, rw, rz) = [(bw, bz), ((bw+rw)/2+0.06, bz+0.62*(rz-bz)), (rw, rz-0.015), (0, rz), (-rw, rz-0.015), (-(bw+rw)/2-0.06, bz+0.62*(rz-bz)), (-bw, bz), (0, bz-0.02)]
+
+# cambered airfoil (2n-2 points), chord c, thickness ratio th, camber cm, angle of attack aoa (deg)
+def afx(i, n) = ((1 - sgn(i - n + 0.5)) / 2) * i / (n - 1) + ((1 + sgn(i - n + 0.5)) / 2) * (2*n - 2 - i) / (n - 1)
+def afz(t, s, c, th, cm) = c * cm * sin(pi * t) - s * c * th * (1.4845*sqrt(t) - 0.63*t - 1.758*t*t + 1.4215*t*t*t - 0.5075*t*t*t*t)
+def foil(n, c, th, cm, aoa) = [(c*(afx(i,n)-0.5)*cos(aoa*pi/180) - afz(afx(i,n), sgn(i-n+0.5), c, th, cm)*sin(aoa*pi/180), c*(afx(i,n)-0.5)*sin(aoa*pi/180) + afz(afx(i,n), sgn(i-n+0.5), c, th, cm)*cos(aoa*pi/180)) for i in range(2*n-2)]
+
+# arc band (caliper outline) in the YZ plane: radius r0..r1, angles a0..a1 (deg), n points per side
+def arcr(i, n, r0, r1) = r0 + (r1 - r0) * (1 + sgn(i - n + 0.5)) / 2
+def arca(i, n, a0, a1) = (a0 + (a1 - a0) * (((1 - sgn(i - n + 0.5)) / 2) * i / (n - 1) + ((1 + sgn(i - n + 0.5)) / 2) * (2*n - 1 - i) / (n - 1))) * pi / 180
+def arcband(n, r0, r1, a0, a1) = [(arcr(i,n,r0,r1)*cos(arca(i,n,a0,a1)), arcr(i,n,r0,r1)*sin(arca(i,n,a0,a1))) for i in range(2*n)]
+
+# ---------- BODY (lofted monocoque) ----------
+# loft runs along its local Z = -Y (nose first); rot(90,0,0) maps it into the car frame
+_shell = loft([
+    (2.225, sec(0.17, 0.66, 0.19, 0.22, 0.64, 0.26, 0.58, 0.28, 0.36, 0.28, 0.28)),
+    (2.150, sec(0.12, 0.86, 0.15, 0.23, 0.84, 0.33, 0.78, 0.37, 0.42, 0.36, 0.35)),
+    (1.950, sec(0.11, 0.97, 0.15, 0.27, 0.95, 0.48, 0.88, 0.55, 0.46, 0.46, 0.44)),
+    (1.700, sec(0.11, 1.01, 0.16, 0.31, 0.99, 0.63, 0.90, 0.71, 0.48, 0.55, 0.53)),
+    (1.375, sec(0.11, 1.035, 0.17, 0.35, 1.02, 0.75, 0.905, 0.82, 0.50, 0.62, 0.59)),
+    (1.100, sec(0.11, 1.02, 0.17, 0.37, 1.00, 0.75, 0.89, 0.80, 0.52, 0.67, 0.65)),
+    (0.950, sec(0.11, 0.99, 0.17, 0.39, 0.97, 0.73, 0.87, 0.765, 0.62, 0.73, 0.70)),
+    (0.600, sec(0.11, 0.955, 0.17, 0.40, 0.94, 0.70, 0.84, 0.73, 0.66, 0.725, 0.42)),
+    (0.200, sec(0.11, 0.945, 0.17, 0.40, 0.93, 0.70, 0.84, 0.73, 0.66, 0.725, 0.42)),
+    (-0.150, sec(0.11, 0.96, 0.17, 0.41, 0.945, 0.74, 0.86, 0.775, 0.64, 0.76, 0.48)),
+    (-0.450, sec(0.11, 1.00, 0.17, 0.43, 0.985, 0.80, 0.895, 0.86, 0.60, 0.80, 0.70)),
+    (-0.900, sec(0.12, 1.035, 0.18, 0.45, 1.02, 0.86, 0.915, 0.92, 0.58, 0.81, 0.72)),
+    (-1.375, sec(0.13, 1.04, 0.20, 0.46, 1.025, 0.88, 0.92, 0.93, 0.58, 0.81, 0.72)),
+    (-1.800, sec(0.18, 1.03, 0.24, 0.48, 1.015, 0.87, 0.91, 0.91, 0.58, 0.81, 0.73)),
+    (-2.150, sec(0.28, 1.00, 0.32, 0.52, 0.985, 0.85, 0.88, 0.87, 0.57, 0.82, 0.79)),
+    (-2.425, sec(0.38, 0.955, 0.42, 0.55, 0.94, 0.82, 0.85, 0.83, 0.56, 0.815, 0.80))
+  ], segs=72)
+  | subsurf(2, crease=true)
+  | rot(90, 0, 0)
+
+# ---------- CANOPY (bubble glass) ----------
+GT = 0.007                   # glass thickness
+def cin(bw, bz, rw, rz) = can(bw - GT, bz - 0.03, rw - GT, rz - GT)
+_bub_out = loft([
+    (0.97, can(0.58, 0.735, 0.30, 0.80)),
+    (0.75, can(0.64, 0.73, 0.36, 0.90)),
+    (0.45, can(0.66, 0.725, 0.42, 1.06)),
+    (0.15, can(0.66, 0.725, 0.43, 1.12)),
+    (-0.15, can(0.645, 0.755, 0.41, 1.10)),
+    (-0.45, can(0.60, 0.80, 0.36, 1.03)),
+    (-0.75, can(0.57, 0.81, 0.22, 0.92))
+  ], segs=64) | subsurf(1)
+# inner bubble (offset by GT, extended past both ends) -> open-ended 7 mm glass skin
+_bub_in = loft([
+    (1.10, cin(0.58, 0.735, 0.30, 0.80)),
+    (0.97, cin(0.58, 0.735, 0.30, 0.80)),
+    (0.75, cin(0.64, 0.73, 0.36, 0.90)),
+    (0.45, cin(0.66, 0.725, 0.42, 1.06)),
+    (0.15, cin(0.66, 0.725, 0.43, 1.12)),
+    (-0.15, cin(0.645, 0.755, 0.41, 1.10)),
+    (-0.45, cin(0.60, 0.80, 0.36, 1.03)),
+    (-0.75, cin(0.57, 0.81, 0.22, 0.92)),
+    (-0.90, cin(0.57, 0.81, 0.22, 0.92))
+  ], segs=64) | subsurf(1)
+_bubble = _bub_out | cut(_bub_in) | rot(90, 0, 0)
+# ==== BOOLEAN CHAIN (cutter nudges {N:...} chosen by solve_cuts.py so every step passes --strict) ====
+_door_poly = [(DY0 + 0.02, 0.22), (DY0 - 0.03, 0.46), (DY0, 0.80), (DY1 - 0.02, 0.80), (DY1 + 0.03, 0.55), (DY1 - 0.06, 0.22)]
+_door_big = [(DY0 + 0.02 - GAP, 0.22 - GAP), (DY0 - 0.03 - GAP, 0.46), (DY0 - GAP, 0.80 + GAP), (DY1 - 0.02 + GAP, 0.80 + GAP), (DY1 + 0.03 + GAP, 0.55), (DY1 - 0.06 + GAP, 0.22 - GAP)]
+_intake_poly = [(0.10, 0.30), (0.80, 0.36), (0.80, 0.74), (0.20, 0.71)]
+_win = [(DY0 + 0.03, 0.70), (DY0 + 0.03, 0.98), (DY1 - 0.10, 1.03), (DY1 - 0.10, 0.70)]
+_win_big = [(DY0 + 0.03 - GAP, 0.69), (DY0 + 0.03 - GAP, 0.99), (DY1 - 0.10 + GAP, 1.04), (DY1 - 0.10 + GAP, 0.69)]
+def well(r, x, y, z) = cyl(r, 0.70, segs=48, axis=x, at=(x, y, z))
+_b1 = _shell | cut(well(RF + 0.035, 1.05, YF, RF) | move(0.0031, -0.0019, 0.0011))
+_b2 = _b1 | cut(well(RF + 0.035, -1.05, YF, RF) | move(0, 0, 0))
+_b3 = _b2 | cut(well(RR + 0.035, 0.99, YR, RR) | move(0.011, 0.002, -0.006))
+_b4 = _b3 | cut(well(RR + 0.035, -0.99, YR, RR) | move(0, 0, 0))
+_b5 = _b4 | cut(yzp(_intake_poly, 0.83, 1.33) | move(0, 0, 0))
+_b6 = _b5 | cut(yzp(_intake_poly, -1.33, -0.83) | move(-0.0042, 0.0115, 0.0137))
+_dl = _b6 | intersect(yzp(_door_poly, 0.72, 1.30) | move(0, 0, 0.0017))
+_dr = _dl | scale(-1, 1, 1) | move(0, 0, 0)    # right door = mirror of the left one
+_b7 = _b6 | cut(yzp(_door_big, 0.716, 1.30) | move(0, 0, 0.0017))
+_b8 = _b7 | cut(yzp(_door_big, -1.30, -0.716) | move(0, -0.0029, 0.0021))
+_gl = _bubble | intersect(yzp(_win, 0.48, 1.2) | move(0, 0, 0))
+_gr = _gl | scale(-1, 1, 1) | move(0, 0, 0)
+_g1 = _bubble | cut(yzp(_win_big, 0.48, 1.2) | move(0, 0, 0))
+_g2 = _g1 | cut(yzp(_win_big, -1.2, -0.48) | move(0, 0, 0))
+
+door_l = _dl | mat("paint", color=(0.10, 0.05, 0.18), metallic=0.3, roughness=0.5) | smooth(40) | unwrap()
+door_r = _dr | mat("paint", color=(0.10, 0.05, 0.18), metallic=0.3, roughness=0.5) | smooth(40) | unwrap()
+body = _b8 | mat("paint", color=(0.10, 0.05, 0.18), metallic=0.3, roughness=0.5) | smooth(40) | unwrap()
+door_l_glass = _gl | mat("glass", color=(0.05, 0.05, 0.06), roughness=0.05) | smooth(40) | unwrap()
+door_r_glass = _gr | mat("glass", color=(0.05, 0.05, 0.06), roughness=0.05) | smooth(40) | unwrap()
+glass = _g2 | mat("glass", color=(0.05, 0.05, 0.06), roughness=0.05) | smooth(40) | unwrap()
+
+# louvered glass engine cover (10 slats)
+glass_louvers = box(1.0, 0.10, 0.008, at=(0, 0.87, 0.882)) | rot(0, 0, 0) | array(10, step=(0, 0.118, 0))
+  | mat("glass", color=(0.05, 0.05, 0.06), roughness=0.05) | smooth(40) | unwrap()
+
+# ---------- AERO (carbon) ----------
+body_splitter = extrude2d([(-0.97, -1.80), (-0.99, -2.05), (-0.85, -2.25), (-0.45, -2.33), (0.0, -2.345), (0.45, -2.33), (0.85, -2.25), (0.99, -2.05), (0.97, -1.80)], 0.075, 0.095)
+  | mat("carbon", color=(0.03, 0.03, 0.035), roughness=0.15) | smooth(40) | unwrap()
+body_canards = yzp([(-2.04, 0.20), (-1.81, 0.215), (-1.87, 0.235)], 0.93, 1.07)
+  | add(yzp([(-1.94, 0.30), (-1.775, 0.315), (-1.82, 0.335)], 0.91, 1.05)) | mirror(x)
+  | mat("carbon", color=(0.03, 0.03, 0.035), roughness=0.15) | smooth(40) | unwrap()
+body_diffuser = yzp([(1.55, 0.131), (1.80, 0.156), (2.15, 0.256), (2.47, 0.356), (2.47, 0.368), (2.15, 0.268), (1.80, 0.168), (1.55, 0.143)], -0.88, 0.88)
+  | add(yzp([(1.60, 0.125), (2.47, 0.215), (2.47, 0.36), (2.15, 0.26), (1.80, 0.16), (1.60, 0.14)], -0.006, 0.006) | array(7, step=(0.22, 0, 0)) | move(-0.66, 0, 0))
+  | mat("carbon", color=(0.03, 0.03, 0.035), roughness=0.15) | smooth(40) | unwrap()
+body_sideblades = yzp([(0.06, 0.28), (0.20, 0.30), (0.14, 0.72), (0.04, 0.74)], 0.935, 0.985) | mirror(x)
+  | mat("carbon", color=(0.03, 0.03, 0.035), roughness=0.15) | smooth(40) | unwrap()
+body_mirrors = sphere(1.0, segs=20) | scale(0.075, 0.05, 0.042) | move(1.02, -0.86, 0.84)
+  | add(box(0.17, 0.03, 0.012, at=(0.93, -0.84, 0.79)) | rot(0, 0, 0))
+  | mirror(x) | mat("carbon", color=(0.03, 0.03, 0.035), roughness=0.15) | smooth(40) | unwrap()
+
+wing = yzp(foil(24, 0.36, 0.12, 0.06, -9), -0.95, 0.95) | move(0, 2.20, 1.065)
+  | add(yzp([(1.98, 0.945), (2.44, 0.905), (2.46, 1.12), (2.04, 1.095)], 0.945, 0.957) | mirror(x))
+  | add(yzp([(1.880, 0.800), (1.950, 0.940), (2.030, 1.060), (2.110, 1.105), (2.190, 1.100), (2.230, 1.075), (2.200, 1.050), (2.175, 1.066), (2.115, 1.071), (2.050, 1.035), (1.982, 0.925), (1.915, 0.800)], 0.392, 0.408) | mirror(x))
+  | mat("carbon", color=(0.03, 0.03, 0.035), roughness=0.15) | smooth(40) | unwrap()
+
+# ---------- BODY DETAILS ----------
+body_buttress = sweep([(0.035, 0.065), (-0.035, 0.065), (-0.035, -0.065), (0.035, -0.065)], [(0.50, 0.30, 1.05), (0.62, 0.90, 0.97), (0.72, 1.50, 0.92), (0.80, 2.10, 0.86), (0.82, 2.40, 0.84)])
+  | mirror(x) | mat("paint", color=(0.10, 0.05, 0.18), metallic=0.3, roughness=0.5) | smooth(40) | unwrap()
+body_scoop = loft([
+    (0.60, [(0.10, 0.97), (0.095, 0.995), (0.0, 1.004), (-0.095, 0.995), (-0.10, 0.97)]),
+    (0.15, [(0.13, 1.08), (0.125, 1.11), (0.0, 1.118), (-0.125, 1.11), (-0.13, 1.08)]),
+    (-0.10, [(0.17, 1.07), (0.16, 1.14), (0.0, 1.155), (-0.16, 1.14), (-0.17, 1.07)]),
+    (-0.45, [(0.18, 1.00), (0.17, 1.075), (0.0, 1.09), (-0.17, 1.075), (-0.18, 1.00)]),
+    (-0.75, [(0.18, 0.87), (0.17, 0.93), (0.0, 0.945), (-0.17, 0.93), (-0.18, 0.87)]),
+    (-1.05, [(0.18, 0.77), (0.17, 0.80), (0.0, 0.81), (-0.17, 0.80), (-0.18, 0.77)])
+  ], segs=24) | rot(90, 0, 0)
+  | mat("paint", color=(0.10, 0.05, 0.18), metallic=0.3, roughness=0.5) | smooth(40) | unwrap()
+body_grilles = xzp([(-0.55, 0.12), (0.55, 0.12), (0.62, 0.25), (-0.62, 0.25)], -2.20, -2.12)
+  | add(yzp([(0.14, 0.32), (0.78, 0.37), (0.78, 0.72), (0.22, 0.69)], 0.835, 0.845) | mirror(x))
+  | add(xzp([(-0.16, 0.43), (0.16, 0.43), (0.18, 0.655), (-0.18, 0.655)], 2.405, 2.43))
+  | add(xzp([(-0.12, 1.085), (0.12, 1.085), (0.14, 1.13), (-0.14, 1.13)], -0.13, -0.11))
+  | mat("grille", color=(0.02, 0.02, 0.02), roughness=0.6) | smooth(40) | unwrap()
+body_exhaust = pipe(0.047, 0.040, 0.17, segs=32, axis=y, at=[(-0.075, 2.39, 0.49), (0.075, 2.39, 0.49), (-0.075, 2.39, 0.595), (0.075, 2.39, 0.595)])
+  | mat("rim", color=(0.3, 0.3, 0.32), metallic=1.0, roughness=0.3) | smooth(40) | unwrap()
+body_engine = xzp([(-0.40, 0.70), (0.40, 0.70), (0.30, 0.84), (-0.30, 0.84)], 0.85, 1.90)
+  | mat("trim", color=(0.02, 0.02, 0.02), roughness=0.6) | smooth(40) | unwrap()
+body_runners = box(0.12, 0.08, 0.03, at=(0.19, 0.99, 0.845)) | array(6, step=(0, 0.15, 0)) | mirror(x)
+  | mat("rim", color=(0.3, 0.3, 0.32), metallic=1.0, roughness=0.3) | smooth(40) | unwrap()
+
+# ---------- LIGHTS (emissive LED bars) ----------
+lights_front = sweep([(0.011, 0.008), (-0.011, 0.008), (-0.011, -0.008), (0.011, -0.008)], [(-0.8600, -2.0587, 0.4150), (-0.7883, -2.1055, 0.4022), (-0.7167, -2.1305, 0.3906), (-0.6450, -2.1441, 0.3800), (-0.5733, -2.1521, 0.3706), (-0.5017, -2.1527, 0.3622), (-0.4300, -2.1517, 0.3550), (-0.3583, -2.1532, 0.3489), (-0.2867, -2.1570, 0.3439), (-0.2150, -2.1599, 0.3400), (-0.1433, -2.1624, 0.3372), (-0.0717, -2.1635, 0.3356), (0.0000, -2.1633, 0.3350), (0.0717, -2.1635, 0.3356), (0.1433, -2.1624, 0.3372), (0.2150, -2.1599, 0.3400), (0.2867, -2.1570, 0.3439), (0.3583, -2.1532, 0.3489), (0.4300, -2.1517, 0.3550), (0.5017, -2.1527, 0.3622), (0.5733, -2.1521, 0.3706), (0.6450, -2.1441, 0.3800), (0.7167, -2.1305, 0.3906), (0.7883, -2.1055, 0.4022), (0.8600, -2.0579, 0.4150)])
+  | mat("lights_front", color=(0.9, 0.95, 1.0), roughness=0.1) | smooth(40) | unwrap()
+lights_rear = xzp([(-0.90, 0.765), (0.90, 0.765), (0.88, 0.795), (-0.88, 0.795)], 2.41, 2.437)
+  | add(xzp([(-0.86, 0.705), (-0.30, 0.705), (-0.30, 0.715), (-0.86, 0.715)], 2.41, 2.433) | mirror(x))
+  | mat("lights_rear", color=(1.0, 0.05, 0.04), roughness=0.1) | smooth(40) | unwrap()
+
+# ---------- INTERIOR ----------
+interior = yzp([(-0.30, 0.44), (0.12, 0.44), (0.14, 0.52), (-0.28, 0.54)], 0.08, 0.52)
+  | add(yzp([(0.08, 0.46), (0.22, 0.47), (0.36, 0.98), (0.26, 1.00)], 0.09, 0.51))
+  | add(yzp([(0.06, 0.50), (0.18, 0.50), (0.30, 0.90), (0.20, 0.90)], 0.05, 0.13))
+  | add(yzp([(0.06, 0.50), (0.18, 0.50), (0.30, 0.90), (0.20, 0.90)], 0.47, 0.55))
+  | mirror(x)
+  | add(yzp([(-0.98, 0.72), (-0.60, 0.70), (-0.56, 0.80), (-0.62, 0.86), (-0.92, 0.80)], -0.62, 0.62))
+  | add(yzp([(-0.62, 0.42), (0.15, 0.42), (0.10, 0.58), (-0.58, 0.74)], -0.09, 0.09))
+  | add(box(1.28, 1.15, 0.03, at=(0, -0.375, 0.415)))
+  | mat("interior", color=(0.05, 0.045, 0.055), roughness=0.9) | smooth(40) | unwrap()
+steeringwheel = torus(0.17, 0.016, segs=40) | rot(90, 0, 0)
+  | add(box(0.31, 0.02, 0.035, at=(0, 0.01, -0.005)))
+  | add(box(0.035, 0.02, 0.12, at=(0, 0.01, -0.07)))
+  | add(cyl(0.045, 0.05, segs=24, axis=y, at=(0, 0.03, -0.01)))
+  | rot(20, 0, 0) | move(0.30, -0.50, 0.76)
+  | mat("interior", color=(0.05, 0.045, 0.055), roughness=0.9) | smooth(40) | unwrap()
+
+# ---------- WHEELS ----------
+# tyre profile (r, x) around the axle; 4 circumferential grooves; revolve() spins around Z and closes the
+# profile to the axis, so the bead core is removed with a cylinder cut
+def tyre(R, W, Rr) = revolve([(Rr - 0.005, W/2 - 0.02), (Rr + 0.01, W/2 - 0.005), (Rr + 0.35*(R-Rr), W/2 + 0.006), (Rr + 0.7*(R-Rr), W/2 + 0.004), (R - 0.025, W/2 - 0.006), (R - 0.006, W/2 - 0.022), (R, W/2 - 0.03), (R, 0.32*W + 0.006), (R - 0.008, 0.32*W + 0.005), (R - 0.008, 0.32*W - 0.005), (R, 0.32*W - 0.006), (R, 0.11*W + 0.006), (R - 0.008, 0.11*W + 0.005), (R - 0.008, 0.11*W - 0.005), (R, 0.11*W - 0.006), (R, -0.11*W + 0.006), (R - 0.008, -0.11*W + 0.005), (R - 0.008, -0.11*W - 0.005), (R, -0.11*W - 0.006), (R, -0.32*W + 0.006), (R - 0.008, -0.32*W + 0.005), (R - 0.008, -0.32*W - 0.005), (R, -0.32*W - 0.006), (R, -W/2 + 0.03), (R - 0.006, -W/2 + 0.022), (R - 0.025, -W/2 + 0.006), (Rr + 0.7*(R-Rr), -W/2 - 0.004), (Rr + 0.35*(R-Rr), -W/2 - 0.006), (Rr + 0.01, -W/2 + 0.005), (Rr - 0.005, -W/2 + 0.02)], segs=72)
+  | cut(cyl(Rr - 0.002, W + 0.2, segs=72)) | rot(0, 90, 0)
+# forged rim: barrel + 10 twin spokes (pattern_radial) + hub + centre-lock nut
+def barrel(W, Rr) = revolve([(Rr + 0.012, W/2 + 0.004), (Rr - 0.004, W/2 - 0.015), (Rr - 0.004, -W/2 + 0.015), (Rr + 0.008, -W/2 - 0.002), (Rr - 0.03, -W/2 - 0.002), (Rr - 0.03, W/2 + 0.004)], segs=72)
+  | cut(cyl(Rr - 0.022, W + 0.2, segs=72)) | rot(0, 90, 0)
+def spokes(W, Rr) = box(0.024, Rr - 0.09, 0.018) | move(W/2 - 0.06, (Rr + 0.07)/2, 0.013) | rot(6, 0, 0)
+  | add(box(0.024, Rr - 0.09, 0.018) | move(W/2 - 0.06, (Rr + 0.07)/2, -0.013) | rot(-6, 0, 0))
+  | pattern_radial(10, r=0, axis=x)
+def rim(W, Rr) = barrel(W, Rr) | add(spokes(W, Rr))
+  | add(cyl(0.095, 0.10, segs=36, axis=x, at=(W/2 - 0.085, 0, 0)))
+  | add(cyl(0.05, 0.04, segs=12, axis=x, at=(W/2 - 0.012, 0, 0)))
+# cross-drilled disc (pattern_radial drill holes) + bell
+def disc(W, Rr) = cyl(Rr - 0.055, 0.034, segs=72, axis=x, at=(W/2 - 0.16, 0, 0))
+  | cut(cyl(0.004, 0.2, segs=10, axis=x, at=(W/2 - 0.16, 0, 0)) | pattern_radial(24, r=Rr - 0.096, axis=x))
+  | cut(cyl(0.004, 0.2, segs=10, axis=x, at=(W/2 - 0.16, 0, 0)) | rot(5, 0, 0) | pattern_radial(24, r=Rr - 0.083, axis=x))
+  | cut(cyl(0.004, 0.2, segs=10, axis=x, at=(W/2 - 0.16, 0, 0)) | rot(10, 0, 0) | pattern_radial(24, r=Rr - 0.070, axis=x))
+  | add(cyl(0.13, 0.06, segs=48, axis=x, at=(W/2 - 0.13, 0, 0)))
+def caliper(W, Rr, a0, a1) = yzp(arcband(12, Rr - 0.115, Rr - 0.037, a0, a1), W/2 - 0.16 - 0.047, W/2 - 0.16 + 0.049)
+
+_tyreF = tyre(RF, TWF, RIMF)
+_tyreR = tyre(RR, TWR, RIMR)
+_rimF = rim(TWF, RIMF)
+_rimR = rim(TWR, RIMR)
+_discF = disc(TWF, RIMF)
+_discR = disc(TWR, RIMR)
+_calF = caliper(TWF, RIMF, 118, 182)
+_calR = caliper(TWR, RIMR, -2, 62)
+
+wheel_fl = _rimF | move(XWF, YF, RF) | mat("rim", color=(0.3, 0.3, 0.32), metallic=1.0, roughness=0.3) | smooth(40) | unwrap()
+wheel_fr = _rimF | rot(0, 0, 180) | move(-XWF, YF, RF) | mat("rim", color=(0.3, 0.3, 0.32), metallic=1.0, roughness=0.3) | smooth(40) | unwrap()
+wheel_rl = _rimR | move(XWR, YR, RR) | mat("rim", color=(0.3, 0.3, 0.32), metallic=1.0, roughness=0.3) | smooth(40) | unwrap()
+wheel_rr = _rimR | rot(0, 0, 180) | move(-XWR, YR, RR) | mat("rim", color=(0.3, 0.3, 0.32), metallic=1.0, roughness=0.3) | smooth(40) | unwrap()
+tire_fl = _tyreF | move(XWF, YF, RF) | mat("tire", color=(0.03, 0.03, 0.03), roughness=0.9) | smooth(40) | unwrap()
+tire_fr = _tyreF | rot(0, 0, 180) | move(-XWF, YF, RF) | mat("tire", color=(0.03, 0.03, 0.03), roughness=0.9) | smooth(40) | unwrap()
+tire_rl = _tyreR | move(XWR, YR, RR) | mat("tire", color=(0.03, 0.03, 0.03), roughness=0.9) | smooth(40) | unwrap()
+tire_rr = _tyreR | rot(0, 0, 180) | move(-XWR, YR, RR) | mat("tire", color=(0.03, 0.03, 0.03), roughness=0.9) | smooth(40) | unwrap()
+brake_fl = _discF | move(XWF, YF, RF) | mat("disc", color=(0.4, 0.4, 0.4), metallic=1.0, roughness=0.4) | smooth(40) | unwrap()
+brake_fr = _discF | rot(0, 0, 180) | move(-XWF, YF, RF) | mat("disc", color=(0.4, 0.4, 0.4), metallic=1.0, roughness=0.4) | smooth(40) | unwrap()
+brake_rl = _discR | move(XWR, YR, RR) | mat("disc", color=(0.4, 0.4, 0.4), metallic=1.0, roughness=0.4) | smooth(40) | unwrap()
+brake_rr = _discR | rot(0, 0, 180) | move(-XWR, YR, RR) | mat("disc", color=(0.4, 0.4, 0.4), metallic=1.0, roughness=0.4) | smooth(40) | unwrap()
+caliper_fl = _calF | move(XWF, YF, RF) | mat("caliper", color=(0.5, 1.0, 0.0), roughness=0.3) | smooth(40) | unwrap()
+caliper_fr = _calF | scale(-1, 1, 1) | move(-XWF, YF, RF) | mat("caliper", color=(0.5, 1.0, 0.0), roughness=0.3) | smooth(40) | unwrap()
+caliper_rl = _calR | move(XWR, YR, RR) | mat("caliper", color=(0.5, 1.0, 0.0), roughness=0.3) | smooth(40) | unwrap()
+caliper_rr = _calR | scale(-1, 1, 1) | move(-XWR, YR, RR) | mat("caliper", color=(0.5, 1.0, 0.0), roughness=0.3) | smooth(40) | unwrap()

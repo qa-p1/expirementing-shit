@@ -1,0 +1,135 @@
+OK [4936.01ms] parts=39
+- body: V=563 F=1122 WT=ok NM=0 B=0 g=0 vol=4.200 bbox=[-1.03,-2.23,0.11]..[1.03,2.43,0.92] size=[2.06,4.65,0.81]
+  tags: bottom(23) loft(860) side(172) top(67)
+- body_buttress: V=40 F=36 WT=ok NM=0 B=0 g=0 vol=0.039 bbox=[-0.86,0.28,0.77]..[0.86,2.41,1.11] size=[1.71,2.12,0.34]
+  tags: cap_end(2) cap_start(2) sweep(32)
+- body_canards: V=24 F=20 WT=ok NM=0 B=0 g=0 vol=0.001 bbox=[-1.07,-2.04,0.20]..[1.07,-1.77,0.34] size=[2.14,0.27,0.14]
+  tags: bottom(4) side(12) top(4)
+- body_diffuser: V=7 F=10 WT=ok NM=0 B=0 g=0 vol=0.014 bbox=[-0.69,1.55,0.13]..[0.88,2.33,0.30] size=[1.57,0.78,0.17]
+  tags: side(10)
+- body_engine: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.103 bbox=[-0.40,0.85,0.70]..[0.40,1.90,0.84] size=[0.80,1.05,0.14]
+  tags: bottom(1) side(4) top(1)
+- body_exhaust: V=512 F=512 WT=ok NM=0 B=0 g=4 vol=0.001 bbox=[-0.12,2.31,0.44]..[0.12,2.48,0.64] size=[0.24,0.17,0.20]
+  tags: bore(128) bottom(128) side(128) top(128)
+- body_grilles: V=40 F=30 WT=ok NM=0 B=0 g=0 vol=0.019 bbox=[-0.84,-2.20,0.12]..[0.84,2.43,1.13] size=[1.69,4.63,1.01]
+  tags: bottom(5) side(20) top(5)
+- body_mirrors: V=30 F=44 WT=ok NM=0 B=0 g=0 vol=0.001 bbox=[-1.09,-0.91,0.78]..[1.09,-0.82,0.88] size=[2.18,0.09,0.10]
+  tags: back(2) bottom(4) surface(36) top(2)
+- body_runners: V=96 F=72 WT=ok NM=0 B=0 g=0 vol=0.003 bbox=[-0.25,0.95,0.83]..[0.25,1.78,0.86] size=[0.50,0.83,0.03]
+  tags: back(12) bottom(12) front(12) left(12) right(12) top(12)
+- body_scoop: V=9 F=14 WT=ok NM=0 B=0 g=0 vol=0.016 bbox=[-0.18,-0.61,0.77]..[0.18,1.06,1.15] size=[0.35,1.67,0.38]
+  tags: loft(14)
+- body_sideblades: V=16 F=12 WT=ok NM=0 B=0 g=0 vol=0.005 bbox=[-0.98,0.04,0.28]..[0.98,0.20,0.74] size=[1.97,0.16,0.46]
+  tags: bottom(2) side(8) top(2)
+- body_splitter: V=18 F=11 WT=ok NM=0 B=0 g=0 vol=0.019 bbox=[-0.99,-2.35,0.07]..[0.99,-1.80,0.10] size=[1.98,0.55,0.02]
+  tags: bottom(1) side(9) top(1)
+- brake_fl: V=1693 F=3670 WT=ok NM=0 B=0 g=72 vol=0.006 bbox=[0.83,-1.57,0.15]..[0.90,-1.18,0.55] size=[0.08,0.40,0.40]
+  tags: bottom(945) side(1682) top(1043)
+- brake_fr: V=1693 F=3670 WT=ok NM=0 B=0 g=72 vol=0.006 bbox=[-0.90,-1.57,0.15]..[-0.83,-1.18,0.55] size=[0.08,0.40,0.40]
+  tags: bottom(945) side(1682) top(1043)
+- brake_rl: V=1691 F=3666 WT=ok NM=0 B=0 g=72 vol=0.007 bbox=[0.85,1.16,0.16]..[0.93,1.59,0.58] size=[0.08,0.42,0.42]
+  tags: bottom(948) side(1681) top(1037)
+- brake_rr: V=1691 F=3666 WT=ok NM=0 B=0 g=72 vol=0.007 bbox=[-0.93,1.16,0.16]..[-0.85,1.59,0.58] size=[0.08,0.42,0.42]
+  tags: bottom(948) side(1681) top(1037)
+- caliper_fl: V=48 F=26 WT=ok NM=0 B=0 g=0 vol=0.001 bbox=[0.80,-1.59,0.34]..[0.89,-1.44,0.54] size=[0.10,0.15,0.20]
+  tags: bottom(1) side(24) top(1)
+- caliper_fr: V=48 F=26 WT=ok NM=0 B=0 g=0 vol=0.001 bbox=[-0.89,-1.59,0.34]..[-0.80,-1.44,0.54] size=[0.10,0.15,0.20]
+  tags: bottom(1) side(24) top(1)
+- caliper_rl: V=48 F=26 WT=ok NM=0 B=0 g=0 vol=0.002 bbox=[0.82,1.45,0.36]..[0.92,1.60,0.57] size=[0.10,0.16,0.21]
+  tags: bottom(1) side(24) top(1)
+- caliper_rr: V=48 F=26 WT=ok NM=0 B=0 g=0 vol=0.002 bbox=[-0.92,1.45,0.36]..[-0.82,1.60,0.57] size=[0.10,0.16,0.21]
+  tags: bottom(1) side(24) top(1)
+- door_l: V=30 F=56 WT=ok NM=0 B=0 g=0 vol=0.116 bbox=[0.72,-0.98,0.22]..[0.99,0.05,0.76] size=[0.27,1.03,0.54]
+  tags: bottom(5) loft(36) side(15)
+- door_l_glass: V=17 F=30 WT=ok NM=0 B=0 g=0 vol=0.002 bbox=[0.48,-0.91,0.73]..[0.65,-0.08,1.03] size=[0.17,0.83,0.30]
+  tags: bottom(1) loft(27) side(2)
+- door_r: V=30 F=56 WT=ok NM=0 B=0 g=0 vol=0.116 bbox=[-0.99,-0.98,0.22]..[-0.72,0.05,0.76] size=[0.27,1.03,0.54]
+  tags: bottom(5) loft(36) side(15)
+- door_r_glass: V=17 F=30 WT=ok NM=0 B=0 g=0 vol=0.002 bbox=[-0.65,-0.91,0.73]..[-0.48,-0.08,1.03] size=[0.17,0.83,0.30]
+  tags: bottom(1) loft(27) side(2)
+- glass: V=91 F=178 WT=ok NM=0 B=0 g=0 vol=0.015 bbox=[-0.64,-0.91,0.74]..[0.65,0.66,1.11] size=[1.29,1.57,0.37]
+  tags: bottom(2) loft(169) side(4) top(3)
+- glass_louvers: V=80 F=60 WT=ok NM=0 B=0 g=0 vol=0.008 bbox=[-0.50,0.82,0.88]..[0.50,1.98,0.89] size=[1.00,1.16,0.01]
+  tags: back(10) bottom(10) front(10) left(10) right(10) top(10)
+- interior: V=10 F=12 WT=ok NM=0 B=0 g=0 vol=0.034 bbox=[-0.64,-0.99,0.41]..[0.62,0.19,0.80] size=[1.26,1.18,0.39]
+  tags: bottom(2) side(7) top(3)
+- lights_front: V=100 F=98 WT=ok NM=0 B=0 g=0 vol=0.001 bbox=[-0.87,-2.18,0.33]..[0.87,-2.05,0.42] size=[1.73,0.13,0.10]
+  tags: cap_end(1) cap_start(1) sweep(96)
+- lights_rear: V=24 F=18 WT=ok NM=0 B=0 g=0 vol=0.002 bbox=[-0.90,2.41,0.71]..[0.90,2.44,0.80] size=[1.80,0.03,0.09]
+  tags: bottom(3) side(12) top(3)
+- steeringwheel: V=42 F=88 WT=ok NM=0 B=0 g=2 vol=0.001 bbox=[0.11,-0.57,0.59]..[0.49,-0.43,0.93] size=[0.38,0.15,0.34]
+  tags: back(6) bottom(6) front(4) left(1) right(1) side(10) surface(56) top(4)
+- tire_fl: V=108 F=216 WT=ok NM=0 B=0 g=1 vol=0.044 bbox=[0.73,-1.73,-0.00]..[1.01,-1.02,0.70] size=[0.28,0.70,0.70]
+  tags: profile(192) side(24)
+- tire_fr: V=108 F=216 WT=ok NM=0 B=0 g=1 vol=0.044 bbox=[-1.01,-1.72,-0.00]..[-0.73,-1.02,0.70] size=[0.28,0.70,0.70]
+  tags: profile(195) side(21)
+- tire_rl: V=108 F=216 WT=ok NM=0 B=0 g=1 vol=0.068 bbox=[0.67,1.00,-0.00]..[1.04,1.75,0.75] size=[0.36,0.75,0.76]
+  tags: profile(191) side(25)
+- tire_rr: V=108 F=216 WT=ok NM=0 B=0 g=1 vol=0.069 bbox=[-1.04,1.00,-0.01]..[-0.67,1.75,0.74] size=[0.36,0.75,0.75]
+  tags: profile(194) side(22)
+- wheel_fl: V=744 F=1560 WT=ok NM=0 B=0 g=20 vol=0.012 bbox=[0.74,-1.64,0.08]..[1.01,-1.11,0.61] size=[0.28,0.53,0.53]
+  tags: bottom(84) cap(144) left(88) profile(576) right(88) side(496) top(84)
+- wheel_fr: V=744 F=1560 WT=ok NM=0 B=0 g=20 vol=0.012 bbox=[-1.01,-1.64,0.08]..[-0.74,-1.11,0.61] size=[0.28,0.53,0.53]
+  tags: bottom(84) cap(144) left(88) profile(576) right(88) side(496) top(84)
+- wheel_rl: V=744 F=1560 WT=ok NM=0 B=0 g=20 vol=0.015 bbox=[0.68,1.10,0.09]..[1.04,1.65,0.65] size=[0.35,0.56,0.56]
+  tags: bottom(84) cap(144) left(88) profile(576) right(88) side(496) top(84)
+- wheel_rr: V=744 F=1560 WT=ok NM=0 B=0 g=20 vol=0.015 bbox=[-1.04,1.10,0.09]..[-0.68,1.65,0.65] size=[0.35,0.56,0.56]
+  tags: bottom(84) cap(144) left(88) profile(576) right(88) side(496) top(84)
+- wing: V=12 F=20 WT=ok NM=0 B=0 g=0 vol=0.020 bbox=[-0.95,2.01,0.90]..[0.95,2.46,1.12] size=[1.91,0.45,0.22]
+  tags: bottom(5) side(13) top(2)
+diff: +body (vol=4.200); +body_buttress (vol=0.039); +body_canards (vol=0.001); +body_diffuser (vol=0.014); +body_engine (vol=0.103); +body_exhaust (vol=0.001); +body_grilles (vol=0.019); +body_mirrors (vol=0.001); +body_runners (vol=0.003); +body_scoop (vol=0.016); +body_sideblades (vol=0.005); +body_splitter (vol=0.019); +brake_fl (vol=0.006); +brake_fr (vol=0.006); +brake_rl (vol=0.007); +brake_rr (vol=0.007); +caliper_fl (vol=0.001); +caliper_fr (vol=0.001); +caliper_rl (vol=0.002); +caliper_rr (vol=0.002); +door_l (vol=0.116); +door_l_glass (vol=0.002); +door_r (vol=0.116); +door_r_glass (vol=0.002); +glass (vol=0.015); +glass_louvers (vol=0.008); +interior (vol=0.034); +lights_front (vol=0.001); +lights_rear (vol=0.002); +steeringwheel (vol=0.001); +tire_fl (vol=0.044); +tire_fr (vol=0.044); +tire_rl (vol=0.068); +tire_rr (vol=0.069); +wheel_fl (vol=0.012); +wheel_fr (vol=0.012); +wheel_rl (vol=0.015); +wheel_rr (vol=0.015); +wing (vol=0.020)
+query: uv: charts=8 util=71.5% stretch=1.001 inv=0
+query: uv: charts=8 util=71.5% stretch=1.001 inv=0
+query: uv: charts=109 util=71.0% stretch=1.018 inv=0
+query: uv: charts=17 util=59.3% stretch=1.006 inv=0
+query: uv: charts=16 util=59.3% stretch=1.006 inv=0
+query: uv: charts=65 util=62.7% stretch=1.015 inv=0
+query: uv: charts=60 util=56.8% stretch=1.000 inv=0
+query: uv: charts=7 util=51.8% stretch=1.000 inv=0
+query: uv: charts=16 util=80.7% stretch=1.000 inv=0
+query: uv: charts=50 util=67.1% stretch=1.000 inv=0
+query: uv: charts=12 util=73.9% stretch=1.000 inv=0
+query: uv: charts=26 util=67.3% stretch=1.013 inv=0
+query: uv: charts=41 util=49.2% stretch=1.000 inv=0
+query: uv: charts=32 util=80.0% stretch=1.000 inv=0
+query: uv: charts=16 util=67.0% stretch=1.001 inv=0
+query: uv: charts=30 util=79.7% stretch=1.000 inv=0
+query: uv: charts=41 util=73.1% stretch=1.000 inv=0
+query: uv: charts=6 util=81.0% stretch=1.000 inv=0
+query: uv: charts=72 util=79.1% stretch=1.000 inv=0
+query: uv: charts=40 util=71.2% stretch=1.000 inv=0
+query: uv: charts=18 util=8.6% stretch=1.000 inv=0
+query: uv: charts=75 util=76.2% stretch=1.000 inv=0
+query: uv: charts=72 util=33.5% stretch=1.006 inv=0
+query: uv: charts=114 util=56.8% stretch=1.003 inv=0
+query: uv: charts=117 util=57.1% stretch=1.002 inv=0
+query: uv: charts=113 util=58.7% stretch=1.002 inv=0
+query: uv: charts=119 util=59.8% stretch=1.002 inv=0
+query: uv: charts=94 util=18.5% stretch=1.002 inv=0
+query: uv: charts=116 util=18.5% stretch=1.002 inv=0
+query: uv: charts=70 util=21.4% stretch=1.002 inv=0
+query: uv: charts=78 util=21.4% stretch=1.002 inv=0
+query: uv: charts=299 util=56.6% stretch=1.000 inv=0
+query: uv: charts=299 util=56.9% stretch=1.000 inv=0
+query: uv: charts=299 util=56.9% stretch=1.000 inv=0
+query: uv: charts=299 util=56.9% stretch=1.000 inv=0
+query: uv: charts=8 util=77.6% stretch=1.000 inv=0
+query: uv: charts=8 util=77.6% stretch=1.000 inv=0
+query: uv: charts=8 util=75.7% stretch=1.000 inv=0
+query: uv: charts=8 util=75.7% stretch=1.000 inv=0
+query: uv: charts=58 util=69.6% stretch=1.010 inv=0
+query: uv: charts=2 util=87.4% stretch=1.001 inv=0
+query: uv: charts=18 util=64.5% stretch=1.014 inv=0
+query: uv: charts=11 util=60.7% stretch=1.000 inv=0
+query: uv: charts=8 util=68.2% stretch=1.001 inv=0
+query: uv: charts=9 util=62.2% stretch=1.006 inv=0
+query: uv: charts=8 util=68.2% stretch=1.001 inv=0
+query: uv: charts=9 util=56.8% stretch=1.005 inv=0
+query: uv: charts=16 util=73.3% stretch=1.006 inv=0
+query: uv: charts=6 util=68.3% stretch=1.000 inv=0
+query: uv: charts=49 util=46.9% stretch=1.000 inv=0
+query: uv: charts=36 util=56.7% stretch=1.012 inv=0
+query: uv: charts=48 util=54.6% stretch=1.008 inv=0
+query: uv: charts=40 util=62.1% stretch=1.010 inv=0
+query: uv: charts=30 util=58.4% stretch=1.013 inv=0
+query: uv: charts=10 util=42.3% stretch=1.000 inv=0
