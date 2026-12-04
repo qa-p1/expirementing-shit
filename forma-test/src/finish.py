@@ -203,7 +203,8 @@ def _bake_all(res_scale, ao_scale, ao_samples):
             w, h = img.size
             a = np.empty(w * h * 4, np.float32)
             img.pixels.foreach_get(a)
-            out[m][kind] = a.reshape(h, w, 4)
+            out[m][kind] = a.reshape(h, w, 4)[..., :3].copy()  # drop alpha: ~25% less memory
+            del a
             bpy.data.images.remove(img)
     return out
 
