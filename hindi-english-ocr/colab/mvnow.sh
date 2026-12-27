@@ -1,0 +1,1 @@
+cd /content/ocr/data/hold; for f in bent_*.json gobo_*.json ink_*.json rcpt*.json; do b=${f%.json}; [ -s $b.bin ] && [ -s $b.npz ] && mv $b.bin $b.json $b.npz ../shards/ 2>/dev/null; done; ls; ls ../shards/*.json | wc -l
