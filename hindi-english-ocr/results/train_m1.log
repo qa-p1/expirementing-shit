@@ -84,3 +84,27 @@ EVAL 6000 {"hand_en_wild": [9.83, 34.1], "print_hi_word": [2.03, 92.8], "print_w
 7900 loss 0.123 1365 img/s 23.0min lr 6.5e-04
 8000 loss 0.132 1374 img/s 23.3min lr 6.5e-04
 EVAL 8000 {"hand_en_wild": [9.62, 35.0], "print_hi_word": [1.43, 94.9], "print_wild": [0.0, 100.0], "hand_hi_clean": [4.18, 81.0], "hand_hi_wild": [12.9, 57.2]}
+8100 loss 0.153 1463 img/s 23.7min lr 6.4e-04
+8200 loss 0.114 1238 img/s 24.0min lr 6.4e-04
+8300 loss 0.111 1349 img/s 24.3min lr 6.3e-04
+8400 loss 0.110 1144 img/s 24.6min lr 6.3e-04
+8500 loss 0.112 1166 img/s 25.0min lr 6.3e-04
+8600 loss 0.108 1101 img/s 25.3min lr 6.2e-04
+8700 loss 0.118 1063 img/s 25.7min lr 6.2e-04
+8800 loss 0.114 1116 img/s 26.0min lr 6.1e-04
+8900 loss 0.121 1111 img/s 26.4min lr 6.1e-04
+9000 loss 0.123 1474 img/s 26.7min lr 6.0e-04
+9100 loss 0.134 1049 img/s 27.1min lr 6.0e-04
+9200 loss 0.109 1058 img/s 27.5min lr 5.9e-04
+9300 loss 0.119 1108 img/s 27.8min lr 5.9e-04
+9400 loss 0.109 1123 img/s 28.2min lr 5.8e-04
+9500 loss 0.106 1171 img/s 28.5min lr 5.8e-04
+9600 loss 0.111 1150 img/s 28.9min lr 5.7e-04
+9700 loss 0.119 1143 img/s 29.2min lr 5.7e-04
+9800 loss 0.091 1018 img/s 29.6min lr 5.6e-04
+9900 loss 0.116 1158 img/s 29.9min lr 5.6e-04
+10000 loss 0.135 999 img/s 30.3min lr 5.5e-04
+EVAL 10000 {"hand_en_wild": [9.46, 35.8], "print_hi_word": [1.26, 95.7], "print_wild": [0.0, 100.0], "hand_hi_clean": [4.16, 80.9], "hand_hi_wild": [12.5, 56.0]}
+10100 loss 0.134 1220 img/s 30.7min lr 5.5e-04
+10200 loss 0.109 1430 img/s 31.0min lr 5.4e-04
+10300 loss 0.100 1157 img/s 31.4min lr 5.4e-04
