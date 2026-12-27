@@ -12,6 +12,7 @@ All numbers are % of letters wrong (lower is better) unless noted. Test images a
 | indic-ocr-0.9b (200 English lines) | 86.2 | - | - | 26.2 |
 | **small, round 1** (60 min on L4) | **18.8** | **5.0** | **1.1** | **12.0** |
 | **medium, first 6 min** (A100) | **16.5** | 5.3 | 2.3 | **10.7** |
+| **medium, 38 min** (A100) | **11.2** | **4.0** | 1.6 | **9.3** |
 
 ## Claude on the same images (60 random items each, read blind)
 | | Claude | small round 1 (at ~40 min) + dictionary |
@@ -32,3 +33,13 @@ Some of Claude's "errors" are mistakes in the test labels, so 0 is not reachable
 - An A100 is 2.7x faster than an L4 for this model but costs 3.5x as much.
 - Colab uploads: pieces of 60 MB or less.
 - A 0.4 MB dictionary lifts fully correct messy Hindi words from 36.5 % to 47.8 %.
+
+## Extra English handwriting added for round 2
+English was behind because it had about 88,000 real handwritten lines against 1.6 million real Hindi words. Added:
+- IAM On-Line pen strokes drawn as ink on many papers: 61,000 images (`src/ink.py`)
+- GoBo, 40 writers, words rebuilt into lines: 29,700 (`src/gobo.py`)
+- Bentham manuscripts: about 10,700 lines, and SROIE shop receipts: 44,800 pieces (`src/more.py`)
+
+## Features (`src/minipini.py`)
+Tables, headings, lists, tick boxes, two-column order, bill fields with sums checked, QR codes, straightening of tilted, sideways and upside-down photos. Output as text, Markdown, JSON, CSV, Excel and searchable PDF.
+On 24 computer-made bill photos: 92.9 % of table cells exactly right and in place, total right on 24 of 24, GSTIN on 18 of 24.

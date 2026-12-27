@@ -2,7 +2,7 @@
 cd /content/ocr; while [ $(ps aux | grep -c '[o]ut /content/m1 ') -gt 0 ]; do sleep 2; done
 for p in $(ps aux | grep '[p]seudo.py /content/m1' | awk '{print $2}'); do kill $p; done
 mv data/hold/* data/shards/; cp /content/m1/ema.pt /content/teacher.pt; mkdir -p /content/m2
-nohup python src/train.py --hf models/PP-OCRv6_medium_rec_st --init /content/teacher.pt --out /content/m2 --minutes $1 --px 3932160 --lr 6e-4 --warm 500 --steps 100000000 --workers 8 --eval_every 2000 --mix print_hi=1.8,font_hi=.8,print_en=1.2,font_en=.9,invoice=1,mixed=.5,random=.3,hand_hi=2.5,hand_en=3.4,cam_en=1.1,bentham=1.8,receipt=1.2,notes_en=2.5,notes_u=0,real_print=1.3,real_print_hi=.6,scene_hi=.05,skip=0,wild_hi=7,wild_u=0 > /content/m2/log.txt 2>&1 &
+nohup python src/train.py --hf models/PP-OCRv6_medium_rec_st --init /content/teacher.pt --out /content/m2 --minutes $1 --px 3932160 --lr 6e-4 --warm 500 --steps 100000000 --workers 8 --eval_every 2000 --mix print_hi=1.8,font_hi=.8,print_en=1.2,font_en=.9,invoice=1,mixed=.5,random=.3,hand_hi=2.5,hand_en=5,cam_en=1.8,bentham=2.6,receipt=1.2,notes_en=3.5,notes_u=0,real_print=1.3,real_print_hi=.6,scene_hi=.05,skip=0,wild_hi=5.5,wild_u=0 > /content/m2/log.txt 2>&1 &
 sleep 45; export HF=PP-OCRv6_medium_rec_st CONF=.9 REJ=1
 python src/notes_label.py /content/teacher.pt x --test > /content/lt_n.log 2>&1; python src/notes_label.py /content/teacher.pt noteb > /content/l_n.log 2>&1
 python src/pseudo.py /content/teacher.pt x y --test data/test/hand_hi_wild.parquet data/test/hand_hi_clean.parquet data/test/print_hi_word.parquet > /content/lt_f.log 2>&1
