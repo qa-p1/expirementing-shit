@@ -52,3 +52,11 @@ Keeping the 27 smallest layers in full precision costs 0.2 MB and removes most o
 |---|---|---|---|---|
 | not shrunk | 62.3 MB | 10.8 | 1.1 | 9.9 |
 | chosen (`src/compress.py`) | 16.6 MB | 10.5 | 0.8 | 10.3 |
+
+## Phone app (`web/`)
+A web page that does the whole job on the device: line finding, reading, dictionary, tables, columns, bill fields with sum checks. Nothing is uploaded. `web/site/worker.js` is a port of `src/minipini.py`.
+- Same 24 computer-made bills: 93.3% of table cells exactly right in the browser, 93.8% on the desktop with the same small reader, 95.2% on the desktop with the big reader (`web/feat.sh`, `src/feat_eval.py`).
+- One bill takes about 4 s with the small reader and 8 to 11 s with the big one, on one server core.
+- Photos taken at an angle: the browser version works out the slope of the text lines across the page instead of looking for paper edges.
+- Not in the browser version yet: tick boxes, QR codes, PDF and Excel files.
+- The engine (`onnxruntime-web` 1.31.1) and the model files are not in this folder; copy them next to `index.html`.
