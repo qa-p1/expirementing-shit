@@ -1,0 +1,34 @@
+# Progress diary (UTC, 27 Dec 2026)
+
+All numbers are % of letters wrong (lower is better) unless noted. Test images are never trained on.
+
+| Model | Messy real Hindi (159 words) | Neater Hindi (1000 words) | Printed Hindi (1000) | Real English handwriting (1898 lines, model rows use the first 1000) |
+|---|---|---|---|---|
+| Tesseract best (subsets) | 79.9 | 86.9 | 10.8 | 60.8 |
+| PP-OCRv5 Devanagari mobile (subsets) | 50.3 | 46.6 | 6.6 | - |
+| PP-OCRv6 small, ready-made (500 lines) | - | - | - | 15.2 |
+| Qwen3-VL-8B (200 English lines) | 77.0 | - | - | 14.7 |
+| Surya OCR 2.5 | 77.7 | - | - | - |
+| indic-ocr-0.9b (200 English lines) | 86.2 | - | - | 26.2 |
+| **small, round 1** (60 min on L4) | **18.8** | **5.0** | **1.1** | **12.0** |
+| **medium, first 6 min** (A100) | **16.5** | 5.3 | 2.3 | **10.7** |
+
+## Claude on the same images (60 random items each, read blind)
+| | Claude | small round 1 (at ~40 min) + dictionary |
+|---|---|---|
+| Neater Hindi | 2.7 | 3.3 |
+| Real English handwriting | 8.1 | 16.6 |
+
+Some of Claude's "errors" are mistakes in the test labels, so 0 is not reachable.
+
+## Known limits
+- The messy-Hindi labels were typed by Claude and unreadable words were skipped, so that set is small, slightly easy, and cannot be used to compare against Claude.
+- Invoice photos in the test are computer-made.
+
+## What was learnt
+- Extra padding on the right hurts short words: batch only lines of similar width.
+- `cudnn.benchmark` is very slow here because line widths vary a lot.
+- Self-labelling works: model + Hindi dictionary, keep only confident words. 40 of 40 sampled labels were right.
+- An A100 is 2.7x faster than an L4 for this model but costs 3.5x as much.
+- Colab uploads: pieces of 60 MB or less.
+- A 0.4 MB dictionary lifts fully correct messy Hindi words from 36.5 % to 47.8 %.

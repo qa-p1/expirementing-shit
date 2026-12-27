@@ -1,0 +1,2 @@
+# train_job.sh OUT MIN PX EXTRA... on the VM
+cd /content/ocr; mkdir -p $1; nohup python src/train.py --out $1 --minutes $2 --px $3 --steps 100000000 --workers $(( $(nproc) > 10 ? 10 : $(nproc) )) --eval_every 2000 --mix print_hi=3,font_hi=1,print_en=1.7,font_en=1,invoice=1,mixed=.6,random=.25,hand_hi=4,hand_en=3,real_print=1.6,real_print_hi=.7,scene_hi=.05,skip=0,wild_hi=6 "${@:4}" > $1/log.txt 2>&1 &

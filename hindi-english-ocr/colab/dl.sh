@@ -1,0 +1,1 @@
+mkdir -p /content/wild; cd /content/wild; seq -w 0 16 | xargs -P 4 -I{} curl -sSL --retry 5 --retry-delay 5 -o {}.tar https://huggingface.co/datasets/evanilalitha/IIIT-INDIC-HW-WILD/resolve/main/images/hindi/hindi_{}.tar; ls -la > done.txt

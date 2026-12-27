@@ -1,0 +1,1 @@
+for p in $(ps aux | grep '[n]ext2.sh' | awk '{print $2}'); do kill $p; done; sleep 1; echo queue $(ps aux | grep -c '[n]ext2.sh'); tail -n 2 /content/s1/log.txt | cut -c1-300; ls /content/ocr/data/shards | grep -c 'wild.*json'

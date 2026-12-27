@@ -1,0 +1,1 @@
+C="colab --auth adc"; $C stop -s $1; f=/tmp/claude-0/s/202613888399/scratchpad/timer_$1; [ -f $f ] && kill -- -$(cat $f) 2>/dev/null; rm -f $f; $C usage; echo "$(date +%T) $1 $($C usage | head -1)" >> /home/user/ocr/logs/units.txt
