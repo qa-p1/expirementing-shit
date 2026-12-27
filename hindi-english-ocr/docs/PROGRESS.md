@@ -13,6 +13,7 @@ All numbers are % of letters wrong (lower is better) unless noted. Test images a
 | **small, round 1** (60 min on L4) | **18.8** | **5.0** | **1.1** | **12.0** |
 | **medium, first 6 min** (A100) | **16.5** | 5.3 | 2.3 | **10.7** |
 | **medium, 38 min** (A100) | **11.2** | **4.0** | 1.6 | **9.3** |
+| **medium, 55 min** (A100) | **10.1** | **4.1** | **1.2** | **9.0** |
 
 ## Claude on the same images (60 random items each, read blind)
 | | Claude | small round 1 (at ~40 min) + dictionary |
@@ -43,3 +44,11 @@ English was behind because it had about 88,000 real handwritten lines against 1.
 ## Features (`src/minipini.py`)
 Tables, headings, lists, tick boxes, two-column order, bill fields with sums checked, QR codes, straightening of tilted, sideways and upside-down photos. Output as text, Markdown, JSON, CSV, Excel and searchable PDF.
 On 24 computer-made bill photos: 92.9 % of table cells exactly right and in place, total right on 24 of 24, GSTIN on 18 of 24.
+- CVL, 311 writers: about 9,800 lines, three paper versions each. Its labels had no punctuation, so it was voted back in from what the model read across all writers of the same passage (`src/cvl.py`).
+
+## Shrinking to 8 bits
+Keeping the 27 smallest layers in full precision costs 0.2 MB and removes most of the loss (110 items per set, so about 1 point of noise):
+| medium | Size | Messy Hindi | Printed Hindi | English handwriting |
+|---|---|---|---|---|
+| not shrunk | 62.3 MB | 10.8 | 1.1 | 9.9 |
+| chosen (`src/compress.py`) | 16.6 MB | 10.5 | 0.8 | 10.3 |
