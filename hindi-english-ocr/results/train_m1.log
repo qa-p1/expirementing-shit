@@ -79,3 +79,8 @@ EVAL 6000 {"hand_en_wild": [9.83, 34.1], "print_hi_word": [2.03, 92.8], "print_w
 7400 loss 0.130 1388 img/s 21.6min lr 6.7e-04
 7500 loss 0.141 1432 img/s 21.9min lr 6.6e-04
 7600 loss 0.113 1764 img/s 22.2min lr 6.6e-04
+7700 loss 0.123 1488 img/s 22.5min lr 6.6e-04
+7800 loss 0.137 1273 img/s 22.8min lr 6.5e-04
+7900 loss 0.123 1365 img/s 23.0min lr 6.5e-04
+8000 loss 0.132 1374 img/s 23.3min lr 6.5e-04
+EVAL 8000 {"hand_en_wild": [9.62, 35.0], "print_hi_word": [1.43, 94.9], "print_wild": [0.0, 100.0], "hand_hi_clean": [4.18, 81.0], "hand_hi_wild": [12.9, 57.2]}

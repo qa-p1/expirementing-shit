@@ -300,12 +300,12 @@ class MiniPini:
         if im is None: raise ValueError('cannot read this picture')
         if im.ndim == 2: im = cv2.cvtColor(im, cv2.COLOR_GRAY2BGR)
         k = 3200 / max(im.shape[:2]); im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else im
-        codes = [t for t in (cv2.QRCodeDetector().detectAndDecodeMulti(im)[1] or ()) if t]
-        im, B, info = s.upright(im); S = []
+        im, B, info = s.upright(im); S = []; _, C, Q, _ = cv2.QRCodeDetector().detectAndDecodeMulti(im); codes = [t for t in (C or ()) if t]
+        Q = [q.reshape(-1, 1, 2).astype(np.float32) for q in (Q if Q is not None else ())]; inq = lambda x, y: any(cv2.pointPolygonTest(q, (float(x), float(y)), True) > -6 for q in Q); B = [b for b in B if not inq(*b[0])]
         for b in B:
             t, c, w = s.read(crop(im, b))
             if t.strip() and c > .3: S.append(Seg(b, tidy(t), c, w))
-        G = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY); K = boxes_to_tick(G, med([g.h for g in S], 20) * .7) if S else []
+        G = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY); K = boxes_to_tick(G, med([g.h for g in S], 20) * .7) if S else []; K = [k for k in K if not inq(k[0] + k[2] / 2, k[1] + k[2] / 2)]
         bl = blocks(S, K) if S else []; lines = ['  '.join(g.text for g in r) for r in group_rows(S)]
         unsure = [w[0] for g in S for w in g.words if w[3] < .45 and len(w[0]) > 1]
         return dict(image=im, photo=info, segs=S, blocks=bl, lines=lines, codes=codes, unsure=unsure, fields=fields(bl, lines))
