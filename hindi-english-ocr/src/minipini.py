@@ -1,0 +1,380 @@
+"""Mini Pini OCR: photo of a page -> text, tables, lists, headings, check boxes, bill fields, QR codes.
+Only needs numpy, opencv and onnxruntime.   python minipini.py photo.jpg --out md|txt|json|csv|xlsx|pdf [--model FOLDER_OR_ONNX]"""
+import sys, os, re, json, math, zlib, zipfile, io, statistics as st
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np, cv2
+from ocr import Detector, crop, sess
+from lexdec import Lex
+
+med = lambda x, d=0.: float(st.median(x)) if len(x) else d
+
+
+# ---------------------------------------------------------------- reading one line
+class Reader:
+    def __init__(s, onnx, words=None, threads=2):
+        s.s = sess(onnx, threads); base = re.sub(r'(_int8|_fp16)?\.onnx$', '', onnx)
+        s.c = [''] + list(open(base + '.chars.txt', encoding='utf8').read().rstrip('\n')); s.lex = Lex(words, .2) if words else None
+
+    def __call__(s, im):
+        """-> text, confidence, [(word, x0 share, x1 share, confidence)]"""
+        if im.ndim == 3: im = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)
+        w = max(8, min(2400, round(im.shape[1] * 48 / im.shape[0])))
+        im = cv2.resize(im, (w, 48), interpolation=cv2.INTER_AREA if im.shape[0] > 48 else cv2.INTER_CUBIC)
+        im = cv2.copyMakeBorder(im, 0, 0, 0, (-w) % 8 + 8, cv2.BORDER_CONSTANT, value=127)
+        P = s.s.run(None, {'x': ((im.astype(np.float32) / 255 - .5) / .5)[None, None]})[0][0][:w // 4 + 1].astype(np.float64)
+        k = P.argmax(1); T = [i for i, a in enumerate(k) if a and (i == 0 or a != k[i - 1])]
+        g = ''.join(s.c[k[i]] for i in T); q = [float(P[i, k[i]]) for i in T]
+        if not g.strip(): return '', 0., []
+        W = []; a = 0
+        for m in re.finditer(r'\S+', g):
+            i, j = m.start(), m.end() - 1; W.append([m.group(), max(0, T[i] - 1.5) / len(P), min(len(P), T[j] + 2.5) / len(P), min(q[i:j + 1])])
+        t = g
+        if s.lex and min(q) < .97:
+            t = s.lex(P, s.c); D = t.split()
+            if len(D) == len(W):                       # same number of words: keep the positions, take the dictionary spelling
+                for w_, d in zip(W, D): w_[0] = d
+            else: t = g
+        return ' '.join(t.split()), sum(q) / len(q), W
+
+
+# ---------------------------------------------------------------- making the photo straight
+def find_page(im):
+    """four corners of a sheet that is clearly brighter than what it lies on, else None"""
+    h, w = im.shape[:2]; k = 600 / max(h, w); s = cv2.GaussianBlur(cv2.cvtColor(cv2.resize(im, None, fx=k, fy=k), cv2.COLOR_BGR2LAB)[..., 0], (0, 0), 3)
+    t, b = cv2.threshold(s, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU); b = cv2.morphologyEx(b, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8)); C = cv2.findContours(b, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]
+    if not C: return None
+    c = cv2.convexHull(max(C, key=cv2.contourArea)); A = cv2.contourArea(c) / s.size
+    if not .3 < A < .97: return None
+    for e in (.02, .03, .05):
+        q = cv2.approxPolyDP(c, e * cv2.arcLength(c, True), True)
+        if len(q) == 4: break
+    else: return None
+    if cv2.contourArea(q) < .9 * cv2.contourArea(c): return None
+    m = np.zeros_like(s); cv2.fillConvexPoly(m, q, 1)
+    if s[m == 1].mean() - s[m == 0].mean() < 35: return None
+    q = q[:, 0].astype(np.float32) / k; o = q.sum(1); d = q[:, 0] - q[:, 1]
+    return np.float32([q[o.argmin()], q[d.argmax()], q[o.argmax()], q[d.argmin()]])
+
+
+def straighten(im, q):
+    L = lambda a, b: float(np.linalg.norm(q[a] - q[b])); w, h = int(max(L(0, 1), L(3, 2))), int(max(L(0, 3), L(1, 2)))
+    return cv2.warpPerspective(im, cv2.getPerspectiveTransform(q, np.float32([[0, 0], [w, 0], [w, h], [0, h]])), (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+
+
+def rotate(im, deg):
+    h, w = im.shape[:2]; M = cv2.getRotationMatrix2D((w / 2, h / 2), deg, 1); c, s = abs(M[0, 0]), abs(M[0, 1]); W, H = int(h * s + w * c), int(h * c + w * s); M[0, 2] += W / 2 - w / 2; M[1, 2] += H / 2 - h / 2
+    return cv2.warpAffine(im, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+
+
+# ---------------------------------------------------------------- layout
+class Seg:
+    """one piece of text on the page"""
+    def __init__(s, box, text, conf, words):
+        P = box[3]; s.x0, s.x1 = float(P[:, 0].min()), float(P[:, 0].max()); s.y0, s.y1 = float(P[:, 1].min()), float(P[:, 1].max()); s.h = float(min(box[1])); s.cy = box[0][1]; s.text, s.conf, s.words = text, conf, words
+
+
+def group_rows(S):
+    R = []
+    for g in sorted(S, key=lambda g: g.cy):
+        for r in reversed(R[-4:]):
+            if abs(med([q.cy for q in r]) - g.cy) < .5 * min(g.h, med([q.h for q in r])) and all(min(q.x1, g.x1) - max(q.x0, g.x0) < .5 * min(q.x1 - q.x0, g.x1 - g.x0) for q in r): r.append(g); break
+        else: R.append([g])
+    return [sorted(r, key=lambda g: g.x0) for r in sorted(R, key=lambda r: med([g.cy for g in r]))]
+
+
+def columns(R, tol=.1):
+    """x ranges of the table columns shared by these rows"""
+    a, b = min(g.x0 for r in R for g in r), max(g.x1 for r in R for g in r); n = 600; cov = np.zeros(n)
+    for r in R:
+        z = np.zeros(n)
+        for g in r: z[int((g.x0 - a) / (b - a + 1) * n):int((g.x1 - a) / (b - a + 1) * n) + 1] = 1
+        cov += z
+    on = cov > tol * len(R); C = []; i = 0
+    while i < n:
+        if on[i]:
+            j = i
+            while j < n and on[j]: j += 1
+            C.append((a + i / n * (b - a), a + j / n * (b - a))); i = j
+        else: i += 1
+    return C
+
+
+def find_tables(R):
+    """runs of rows with 3+ aligned pieces. -> [(first row, last row, columns)]"""
+    out = []; i = 0
+    while i < len(R):
+        if len(R[i]) < 3: i += 1; continue
+        j = i + 1; last = i
+        while j < len(R) and j - last <= 2:
+            gap = med([g.cy for g in R[j]]) - med([g.cy for g in R[last]]); h = med([g.h for g in R[last]])
+            if gap > 5.5 * h * (j - last): break
+            if len(R[j]) >= 3: last = j
+            j += 1
+        T = R[i:last + 1]; full = [r for r in T if len(r) >= 3]
+        if len(full) >= 2:
+            C = columns(full); L = [len(g.text) for r in full for g in r]
+            if len(C) >= 3 and sum(L) / len(L) < 28 and med([len(r) for r in full]) >= .6 * len(C): out.append((i, last, C)); i = last + 1; continue
+        i += 1
+    return out
+
+
+def cells(R, C):
+    T = []
+    for r in R:
+        row = [''] * len(C); cf = [1.] * len(C)
+        for g in r:
+            k = max(range(len(C)), key=lambda c: min(g.x1, C[c][1]) - max(g.x0, C[c][0])); row[k] = (row[k] + ' ' + g.text).strip(); cf[k] = min(cf[k], g.conf)
+        if T and sum(bool(x) for x in row) == 1 and len(C) > 2 and row[0] == '' and T[-1][0][row.index(max(row, key=len))]:   # wrapped cell text belongs to the row above
+            k = row.index(max(row, key=len)); T[-1][0][k] += ' ' + row[k]; continue
+        T.append((row, cf))
+    return [t[0] for t in T], [t[1] for t in T]
+
+
+def split_columns(S, depth=0):
+    """newspaper style columns: -> groups of pieces in reading order"""
+    R = group_rows(S)
+    if depth > 3 or len(R) < 6: return [S]
+    a, b = min(g.x0 for g in S), max(g.x1 for g in S); h = med([g.h for g in S], 10); best = None
+    for x in np.linspace(a + .2 * (b - a), b - .2 * (b - a), 41):
+        run = []; cur = []
+        for r in R + [None]:
+            if r is not None and not any(g.x0 < x - .3 * h and g.x1 > x + .3 * h for g in r): cur.append(r)
+            else: run = max(run, cur, key=len); cur = []
+        l = [g for r in run for g in r if (g.x0 + g.x1) / 2 < x]; q = [g for r in run for g in r if (g.x0 + g.x1) / 2 >= x]
+        if len(l) >= 4 and len(q) >= 4 and med([len(g.text) for g in l]) >= 12 and med([len(g.text) for g in q]) >= 12 and (best is None or len(run) > best[0]): best = (len(run), run, l, q)
+    if not best or best[0] < 5: return [S]
+    _, run, l, q = best; i = R.index(run[0]); j = R.index(run[-1]); top = [g for r in R[:i] for g in r]; bot = [g for r in R[j + 1:] for g in r]
+    return [x for x in ([top] if top else []) + split_columns(l, depth + 1) + split_columns(q, depth + 1) + (split_columns(bot, depth + 1) if bot else []) if x]
+
+
+BUL = re.compile(r'^\s*([-•*–·●▪]|\(?[0-9०-९]{1,2}[.)]|\(?[a-zA-Zक-ह][.)])\s+(?=\S)')
+
+
+def boxes_to_tick(gray, h):
+    """small hand or printed squares: -> [(x, y, size, ticked)]"""
+    b = cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 31, 12); C, H = cv2.findContours(b, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE); out = []
+    for c, q in zip(C, H[0] if H is not None else []):
+        if q[3] != -1: continue
+        x, y, w, z = cv2.boundingRect(c)
+        if not (.5 * h < w < 1.7 * h and .8 < w / z < 1.25): continue
+        p = b[y:y + z, x:x + w] > 0; e = max(2, w // 7); side = [p[:e].any(0).mean(), p[-e:].any(0).mean(), p[:, :e].any(1).mean(), p[:, -e:].any(1).mean()]
+        if min(side) < .93: continue
+        i = p[2 * e:-2 * e, 2 * e:-2 * e]
+        if i.size: out.append((x, y, w, bool(i.mean() > .1), float(i.mean())))
+    return out
+
+
+def blocks(S, ticks=()):
+    """pieces -> ordered list of heading / paragraph / list / table / pair / checkbox"""
+    out = []; H = med([g.h for g in S], 20)
+    for grp in split_columns(S):
+        R = group_rows(grp); T = {t[0]: t for t in find_tables(R)}; i = 0; x0, x1 = min(g.x0 for g in grp), max(g.x1 for g in grp)
+        while i < len(R):
+            if i in T:
+                _, j, C = T[i]; c, cf = cells(R[i:j + 1], C); c = fix_numbers(c); out.append(dict(type='table', rows=c, conf=cf, y=R[i][0].y0)); i = j + 1; continue
+            r = R[i]; t = '  '.join(g.text for g in r); h = max(g.h for g in r); b = dict(text=t, y=min(g.y0 for g in r), y1=max(g.y1 for g in r), h=h, x=r[0].x0, x1=r[-1].x1, conf=min(g.conf for g in r)); i += 1
+            k = [q for q in ticks if b['y'] - .3 * h < q[1] + q[2] / 2 < b['y1'] + .3 * h and -1.2 * h < r[0].x0 - (q[0] + q[2]) < 2.5 * h or (abs(q[0] - r[0].x0) < .5 * h and b['y'] - .2 * h < q[1] + q[2] / 2 < b['y1'] + .2 * h)]
+            if k: b.update(type='checkbox', ticked=k[0][3], text=re.sub(r'^\s*[\[\(]?[□☐☑Xx0OD\]\)|/VvLl]{1,2}[\]\)]?\s+(?=\S{2})', '', t))
+            elif len(r) >= 2 and r[1].x0 - r[0].x1 > 1.5 * H: b.update(type='pair', parts=[g.text for g in r])
+            elif BUL.match(t): b.update(type='list')
+            elif h > 1.35 * H and len(t) < 70: b.update(type='heading', level=1 if h > 1.8 * H else 2)
+            else:
+                p = out[-1] if out else None
+                if p and p['type'] in ('paragraph', 'list') and b['y'] - p['y1'] < .9 * H and abs(h - p['h']) < .35 * H and p['x1'] > x1 - .18 * (x1 - x0) and (p['type'] == 'paragraph' or b['x'] > p['x'] + .3 * H):
+                    p['text'] = p['text'][:-1] + t if re.search(r'[a-z]-$', p['text']) else p['text'] + ' ' + t; p.update(y1=b['y1'], x1=b['x1'], conf=min(p['conf'], b['conf'])); continue
+                b.update(type='paragraph')
+            out.append(b)
+    return out
+
+
+# ---------------------------------------------------------------- bills
+def num(t):
+    t = re.sub(r'(?<=[\d,.])[oO](?=[\d,.]|$)', '0', re.sub(r'[₹$€£\s]|Rs\.?|रु\.?', '', t.translate(str.maketrans('०१२३४५६७८९', '0123456789')))).strip('/-=:।')
+    t = re.sub(r'^(\d[\d,]*)[,](\d{2})$', r'\1.\2', t)          # 1,740,00 can only be 1,740.00
+    if not re.fullmatch(r'\d[\d,]*(\.\d{1,2})?', t): return None
+    return float(t.replace(',', ''))
+
+
+UNIT = re.compile(r'(?<![A-Za-z0-9])([SOoIl0-9]{1,4})(?=\s?(?:kg|g|gm|ml|mm|cm|L|W|किलो|ग्राम|लीटर|मीटर|इंच)(?![A-Za-z]))'); LET = str.maketrans('SsOoIl|ABZ', '5500111482')
+
+
+def tidy(t):
+    """Skg -> 5kg, S00g -> 500g"""
+    return UNIT.sub(lambda m: m.group(1).translate(LET), t)
+
+
+def fix_numbers(T):
+    """in columns that hold numbers, letters that look like digits become digits and lost decimal points come back"""
+    for c in range(len(T[0]) if T else 0):
+        V = [r[c].strip() for r in T[1:] if r[c].strip()]
+        if len(V) < 2 or sum(bool(re.fullmatch(r'[₹\d.,\s]+', v)) for v in V) < .55 * len(V): continue
+        money = sum(bool(re.fullmatch(r'[₹\s]*[\d,]*\.\d\d', v)) for v in V) >= .5 * len(V)
+        for r in T[1:]:
+            v = r[c].strip()
+            if re.fullmatch(r'[₹\d.,\sSsOoIl|ABZ]+', v) and (len(v) < 3 or sum(x.isdigit() for x in v) >= .5 * len(v)):
+                v = v.translate(LET)
+                if money and not re.fullmatch(r'(₹\s?)?\d{1,3}(,\d{2,3})*\.\d\d', v):     # leave amounts that are already well formed alone
+                    d = re.sub(r'[^\d]', '', v)
+                    if not re.search(r'[.,]\d\d$', v) and re.search(r',\d{4,5}$', v) or re.search(r'[.,]\d\d$', v):
+                        a, b = d[:-2], d[-2:]; h, u = a[:-3], a[-3:]; g = []
+                        while len(h) > 2: g.insert(0, h[-2:]); h = h[:-2]
+                        v = ('₹ ' if '₹' in v else '') + ','.join(([h] if h else []) + g + [u]) + '.' + b if a else v
+                r[c] = v
+    return T
+
+
+def gstin_ok(g):
+    A = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'; s = 0
+    for i, c in enumerate(g[:14]): p = A.index(c) * (1 + i % 2); s += p // 36 + p % 36
+    return A[(36 - s % 36) % 36] == g[14]
+
+
+HEAD = dict(item=r'item|description|particular|product|goods|विवरण|वस्तु|सामान|नाम', qty=r'qty|quantity|मात्रा|नग', rate=r'rate|price|दर|मूल्य|भाव', amount=r'amount|total|राशि|रकम|कुल|योग', hsn=r'hsn|sac')
+TOT = [('subtotal', r'sub\s*-?total|taxable|उप\s*योग'), ('cgst', r'c\s*gst'), ('sgst', r's\s*gst'), ('igst', r'i\s*gst'), ('discount', r'discount|छूट'), ('total', r'grand\s*total|net\s*(amount|payable)|amount\s*(due|payable)|total|कुल\s*(राशि|योग)?|देय')]
+
+
+def fields(B, lines):
+    """what a bill says, with its sums checked"""
+    F = {}; txt = '\n'.join(lines); m = re.search(r'\b(\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z])\b', txt.upper().replace(' ', ''))
+    m = m or re.search(r'(\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z])', re.sub(r'[^A-Z0-9\n]', '', txt.upper()))
+    if m: F['gstin'] = m.group(1); F['gstin_checksum_ok'] = gstin_ok(m.group(1))
+    for k, p in (('date', r'(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})'), ('invoice_no', r'(?:invoice|bill|बिल)\s*(?:no|number|नं|संख्या|सं)?\s*\.?\s*[:#-]?\s*([A-Z0-9][A-Z0-9/-]*\d[A-Z0-9/-]*)'), ('phone', r'(?<!\d)((?:\+?91[ -]?)?[6-9]\d{4}[ -]?\d{5})(?!\d)'), ('name', r'(?:^|\n|  )\s*(?:name|customer|नाम|ग्राहक)\s*[:-]\s*(.+?)(?=  |\n|$)')):
+        m = re.search(p, txt, re.I)
+        if m: F[k] = m.group(1).strip()
+    for b in B:
+        if b['type'] == 'table' and 'items' not in F:
+            for hi, r in enumerate(b['rows'][:3]):
+                col = {}
+                for i, c in enumerate(r):
+                    for k, p in HEAD.items():
+                        if k not in col and i not in col.values() and re.search(p, c, re.I): col[k] = i; break
+                if 'amount' in col and len(col) >= 3: break
+            else: continue
+            it = []
+            for r in b['rows'][hi + 1:]:
+                d = {k: (num(r[i]) if k in ('qty', 'rate', 'amount') else r[i]) for k, i in col.items()}
+                if d.get('amount') is None and d.get('qty') is None: continue
+                if None not in (d.get('qty'), d.get('rate'), d.get('amount')): d['sum_ok'] = abs(d['qty'] * d['rate'] - d['amount']) < .02 * max(1, d['amount']) ** .5 + .05
+                it.append(d)
+            if it: F['items'] = it; F['_y'] = b['y']
+    for b in B:
+        P = b.get('parts') or [x for r in b.get('rows', []) for x in ['  '.join(r)]] or [b.get('text', '')]; P = P if b['type'] == 'pair' else [y for x in P for y in x.split('  ')]
+        for a, v in zip(P, P[1:]):
+            if num(v) is None: continue
+            for k, p in TOT:
+                if re.search(p, a, re.I):
+                    if k not in F or k == 'total': F[k] = num(v)
+                    break
+    h = [b for b in B if b.get('text') and b['type'] in ('heading', 'paragraph')]
+    if h and ('items' in F or 'gstin' in F): F['shop'] = max(h[:3], key=lambda b: b['h'])['text']
+    it = [i['amount'] for i in F.get('items', []) if i.get('amount')]
+    if it and 'subtotal' in F: F['items_add_up'] = abs(sum(it) - F['subtotal']) < .05 * len(it) + .01
+    if 'total' in F and 'subtotal' in F: F['total_adds_up'] = abs(F['subtotal'] + F.get('cgst', 0) + F.get('sgst', 0) + F.get('igst', 0) - F.get('discount', 0) - F['total']) <= 1.
+    F.pop('_y', None); return F
+
+
+# ---------------------------------------------------------------- the whole thing
+class MiniPini:
+    def __init__(s, reader, det='models/PP-OCRv6_tiny_det/inference.onnx', words='exp/words.bin', side=1280, threads=2):
+        s.read = reader if callable(reader) else Reader(reader, words if words and os.path.exists(words) else None, threads); s.det = Detector(det, side=side)
+
+    def upright(s, im):
+        """fix perspective, quarter turns, upside-down pages and tilt"""
+        info = {}; B = s.det(im); q = find_page(im)
+        if q is not None and B:                         # a shadow can look like a paper edge: never cut text off
+            e = [q[(i + 1) % 4] - q[i] for i in range(4)]; sq_ = all(abs(float(np.dot(a, b))) < .3 * np.linalg.norm(a) * np.linalg.norm(b) for a, b in zip(e, e[1:] + e[:1]))
+            if sq_ and all(cv2.pointPolygonTest(q.reshape(-1, 1, 2), (float(p[0]), float(p[1])), True) > -4 for b in B for p in b[3]): im = straighten(im, q); info['page_cut_out'] = True; B = s.det(im)
+        if len(B) < 2: return im, B, info
+        turned = lambda b: abs(b[3][:, 1].max() - b[3][:, 1].min()) > 1.6 * abs(b[3][:, 0].max() - b[3][:, 0].min())
+        L = [b for b in B if max(b[1]) > 2.5 * min(b[1])] or B
+        if sum(map(turned, L)) > .6 * len(L): im = cv2.rotate(im, cv2.ROTATE_90_CLOCKWISE); info['turned'] = 90; B = s.det(im); L = [b for b in B if max(b[1]) > 2.5 * min(b[1])] or B
+        L = sorted(L, key=lambda b: -b[1][0])[:7]; up = dn = 0
+        for b in L: c = crop(im, b); up += s.read(c)[1]; dn += s.read(cv2.rotate(c, cv2.ROTATE_180))[1]
+        if dn > up * 1.08: im = cv2.rotate(im, cv2.ROTATE_180); info['turned'] = (info.get('turned', 0) + 180) % 360; B = s.det(im)
+        t = med([b[2] for b in B if b[1][0] > 3 * b[1][1]])
+        if abs(t) > .6: im = rotate(im, t); info['tilt_fixed'] = round(t, 1); B = s.det(im)
+        return im, B, info
+
+    def scan(s, im):
+        if isinstance(im, str): im = cv2.imread(im)
+        if im is None: raise ValueError('cannot read this picture')
+        if im.ndim == 2: im = cv2.cvtColor(im, cv2.COLOR_GRAY2BGR)
+        k = 3200 / max(im.shape[:2]); im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else im
+        codes = [t for t in (cv2.QRCodeDetector().detectAndDecodeMulti(im)[1] or ()) if t]
+        im, B, info = s.upright(im); S = []
+        for b in B:
+            t, c, w = s.read(crop(im, b))
+            if t.strip() and c > .3: S.append(Seg(b, tidy(t), c, w))
+        G = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY); K = boxes_to_tick(G, med([g.h for g in S], 20) * .7) if S else []
+        bl = blocks(S, K) if S else []; lines = ['  '.join(g.text for g in r) for r in group_rows(S)]
+        unsure = [w[0] for g in S for w in g.words if w[3] < .45 and len(w[0]) > 1]
+        return dict(image=im, photo=info, segs=S, blocks=bl, lines=lines, codes=codes, unsure=unsure, fields=fields(bl, lines))
+
+
+# ---------------------------------------------------------------- outputs
+def to_text(r): return '\n'.join(r['lines'])
+
+
+def to_markdown(r):
+    o = []
+    for b in r['blocks']:
+        t = b['type']; esc = lambda c: c.replace('|', '\\|')
+        if t == 'table': R = b['rows']; o.append('\n'.join(['| ' + ' | '.join(map(esc, R[0])) + ' |', '|' + '---|' * len(R[0])] + ['| ' + ' | '.join(map(esc, x)) + ' |' for x in R[1:]]))
+        elif t == 'heading': o.append('#' * b['level'] + ' ' + b['text'])
+        elif t == 'checkbox': o.append(f"- [{'x' if b['ticked'] else ' '}] {b['text']}")
+        elif t == 'list': o.append(re.sub(r'^\s*[-•*–·●▪]\s*', '- ', b['text']))
+        elif t == 'pair': o.append('  '.join(b['parts']))
+        else: o.append(b['text'])
+    s = ''
+    for i, x in enumerate(o): tight = i and all(r['blocks'][j]['type'] in ('list', 'checkbox') for j in (i, i - 1)); s += ('' if not i else '\n' if tight else '\n\n') + x
+    return s + ''.join(f'\n\nQR code: {c}' for c in r['codes']) + '\n'
+
+
+def to_json(r):
+    return json.dumps(dict(photo=r['photo'], text=to_text(r), blocks=[{k: v for k, v in b.items() if k in ('type', 'text', 'rows', 'parts', 'level', 'ticked')} for b in r['blocks']], bill=r['fields'], codes=r['codes'], unsure=r['unsure'],
+                           pieces=[dict(text=g.text, box=[round(v) for v in (g.x0, g.y0, g.x1, g.y1)], confidence=round(g.conf, 3)) for g in r['segs']]), ensure_ascii=False, indent=1)
+
+
+def tables(r): return [b['rows'] for b in r['blocks'] if b['type'] == 'table']
+
+
+def to_csv(r):
+    q = lambda c: '"' + c.replace('"', '""') + '"' if re.search(r'[",\n]', c) else c
+    return '\ufeff' + '\n\n'.join('\n'.join(','.join(map(q, x)) for x in t) for t in tables(r)) + '\n'
+
+
+def to_xlsx(r):
+    """tables (or lines when there are none) as an Excel file; amounts become real numbers"""
+    esc = lambda c: re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f]', '', c).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;'); T = tables(r) or [[[l] for l in r['lines']]]; b = io.BytesIO(); z = zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED); n = len(T); X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'; ns = 'http://schemas.openxmlformats.org'
+    def cell(i, j, c):
+        a = (chr(64 + j // 26) if j >= 26 else '') + chr(65 + j % 26) + str(i + 1); v = num(c)
+        return f'<c r="{a}"><v>{v}</v></c>' if v is not None and not re.match(r'0\d', c) and len(c) < 15 else f'<c r="{a}" t="inlineStr"><is><t xml:space="preserve">{esc(c)}</t></is></c>'
+    z.writestr('[Content_Types].xml', X + f'<Types xmlns="{ns}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' + ''.join(f'<Override PartName="/xl/worksheets/sheet{i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' for i in range(n)) + '</Types>')
+    z.writestr('_rels/.rels', X + f'<Relationships xmlns="{ns}/package/2006/relationships"><Relationship Id="r1" Type="{ns}/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')
+    z.writestr('xl/workbook.xml', X + f'<workbook xmlns="{ns}/spreadsheetml/2006/main" xmlns:r="{ns}/officeDocument/2006/relationships"><sheets>' + ''.join(f'<sheet name="Table {i + 1}" sheetId="{i + 1}" r:id="r{i + 1}"/>' for i in range(n)) + '</sheets></workbook>')
+    z.writestr('xl/_rels/workbook.xml.rels', X + f'<Relationships xmlns="{ns}/package/2006/relationships">' + ''.join(f'<Relationship Id="r{i + 1}" Type="{ns}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{i + 1}.xml"/>' for i in range(n)) + '</Relationships>')
+    for i, t in enumerate(T): z.writestr(f'xl/worksheets/sheet{i + 1}.xml', X + f'<worksheet xmlns="{ns}/spreadsheetml/2006/main"><sheetData>' + ''.join(f'<row r="{y + 1}">' + ''.join(cell(y, x, c) for x, c in enumerate(row)) + '</row>' for y, row in enumerate(t)) + '</sheetData></worksheet>')
+    z.close(); return b.getvalue()
+
+
+def to_pdf(r):
+    """the straightened photo with invisible, searchable and copyable text on top (Hindi too)"""
+    im = r['image']; H, W = im.shape[:2]; k = 595 / W; h = H * k; ch = sorted({c for g in r['segs'] for w in g.words for c in w[0] + ' '}); ID = {c: i + 1 for i, c in enumerate(ch)}; o = [f'q 595 0 0 {h:.1f} 0 0 cm /I Do Q BT 3 Tr']
+    for g in r['segs']:
+        for w, a, b, _ in g.words:
+            x0, x1 = g.x0 + a * (g.x1 - g.x0), g.x0 + b * (g.x1 - g.x0); s = max(1, (g.y1 - g.y0) * k * .75); o.append(f'/F {s:.1f} Tf {max(1, 100 * (x1 - x0) * k / (len(w) * s * .5)):.0f} Tz 1 0 0 1 {x0 * k:.1f} {h - (g.y1 - .2 * (g.y1 - g.y0)) * k:.1f} Tm <' + ''.join(f'{ID[c]:04x}' for c in w + ' ') + '> Tj')
+    J = cv2.imencode('.jpg', im, [1, 80])[1].tobytes(); C = zlib.compress(('\n'.join(o) + ' ET').encode()); it = [f'<{i:04x}> <{c.encode("utf-16-be").hex()}>' for c, i in ID.items()]
+    U = ('/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /T def /CMapType 2 def 1 begincodespacerange <0000> <ffff> endcodespacerange\n' + '\n'.join(f'{len(it[i:i + 100])} beginbfchar\n' + '\n'.join(it[i:i + 100]) + '\nendbfchar' for i in range(0, len(it), 100)) + '\nendcmap end end').encode()
+    O = [b'<</Type/Catalog/Pages 2 0 R>>', b'<</Type/Pages/Kids[3 0 R]/Count 1>>', f'<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 {h:.1f}]/Contents 4 0 R/Resources<</XObject<</I 5 0 R>>/Font<</F 6 0 R>>>>>>'.encode(), b'<</Length %d/Filter/FlateDecode>>stream\n' % len(C) + C + b'\nendstream', f'<</Type/XObject/Subtype/Image/Width {W}/Height {H}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length {len(J)}>>stream\n'.encode() + J + b'\nendstream',
+         b'<</Type/Font/Subtype/Type0/BaseFont/Hidden/Encoding/Identity-H/DescendantFonts[7 0 R]/ToUnicode 8 0 R>>', b'<</Type/Font/Subtype/CIDFontType2/BaseFont/Hidden/CIDSystemInfo<</Registry(Adobe)/Ordering(Identity)/Supplement 0>>/DW 500/FontDescriptor 9 0 R>>', b'<</Length %d>>stream\n' % len(U) + U + b'\nendstream', b'<</Type/FontDescriptor/FontName/Hidden/Flags 4/FontBBox[0 -200 1000 900]/ItalicAngle 0/Ascent 800/Descent -200/CapHeight 700/StemV 80>>']
+    p = b'%PDF-1.5\n'; X = []
+    for i, x in enumerate(O): X.append(len(p)); p += b'%d 0 obj' % (i + 1) + x + b'\nendobj\n'
+    return p + b'xref\n0 %d\n0000000000 65535 f \n' % (len(O) + 1) + b''.join(b'%010d 00000 n \n' % x for x in X) + b'trailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF' % (len(O) + 1, len(p))
+
+
+OUT = dict(txt=to_text, md=to_markdown, json=to_json, csv=to_csv, xlsx=to_xlsx, pdf=to_pdf)
+if __name__ == '__main__':
+    import argparse; p = argparse.ArgumentParser(description='Mini Pini OCR'); p.add_argument('photo'); p.add_argument('--out', default='md', choices=OUT); p.add_argument('--model', default='exp/m1a_int8.onnx'); p.add_argument('--det', default='models/PP-OCRv6_tiny_det/inference.onnx'); p.add_argument('--words', default='exp/words.bin'); p.add_argument('--save')
+    a = p.parse_args(); x = OUT[a.out](MiniPini(a.model, a.det, a.words).scan(a.photo)); f = a.save or (os.path.splitext(a.photo)[0] + '.' + a.out if isinstance(x, bytes) else None)
+    if f: open(f, 'wb').write(x if isinstance(x, bytes) else x.encode()); print('saved', f)
+    else: print(x)

@@ -1,6 +1,8 @@
-# Hindi + English OCR, small enough for a phone
+# Mini Pini OCR
 
-Goal: read printed and badly handwritten Hindi and English about as well as a large AI model, in **20 MB or less** (40 MB absolute limit), on slow hardware.
+Hindi + English text reader, small enough for a phone.
+
+Goal: read printed and badly handwritten Hindi and English about as well as a large AI model, in **under 50 MB** and as small as possible, on slow hardware.
 
 Work in progress. The running diary, with every score and mistake, is in [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
@@ -8,6 +10,13 @@ Work in progress. The running diary, with every score and mistake, is in [`docs/
 1. **Line finder**: PP-OCRv6 tiny detector (1.8 MB, Apache-2.0, unchanged).
 2. **Reader**: PP-OCRv6 recogniser retrained by us, with a new 198-character Hindi + English output layer and twice the horizontal detail. Two sizes: *small* (3.0 M parameters, 3.5 MB in int8) and *medium* (15.5 M parameters, about 16 MB expected in int8).
 3. **Dictionary** (0.4 MB): word-frequency list for Hindi and English that settles unclear letters.
+
+## Versions (sizes measured on early checkpoints)
+| Version | Reader | Whole package |
+|---|---|---|
+| Mini Pini Fast | small, int8, 3.5 MB | about 5.7 MB |
+| Mini Pini | medium, int8, 16.4 MB | about 18.5 MB |
+| Mini Pini Max | medium, fp16, 31.2 MB | about 33.5 MB |
 
 ## Folders
 | Folder | What |
