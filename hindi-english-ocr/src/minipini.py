@@ -130,6 +130,19 @@ def cells(R, C):
     return [t[0] for t in T], [t[1] for t in T]
 
 
+def join_heads(T, F, C):
+    """a heading that sits beside its numbers, not above them, still belongs to them"""
+    C = list(C); c = 0
+    while c < len(T[0]):
+        if T[0][c] and len(T) > 2 and not any(r[c] for r in T[1:]):
+            near = sorted((k for k in (c - 1, c + 1) if 0 <= k < len(C) and not T[0][k] and any(r[k] for r in T[1:])), key=lambda k: max(C[k][0] - C[c][1], C[c][0] - C[k][1]))
+            if near:
+                T[0][near[0]] = T[0][c]; F[0][near[0]] = F[0][c]
+                for r in T + F: del r[c]
+                del C[c]; continue
+        c += 1
+
+
 def split_columns(S, depth=0):
     """newspaper style columns: -> groups of pieces in reading order"""
     R = group_rows(S)
@@ -171,7 +184,7 @@ def blocks(S, ticks=()):
         R = group_rows(grp); T = {t[0]: t for t in find_tables(R)}; i = 0; x0, x1 = min(g.x0 for g in grp), max(g.x1 for g in grp)
         while i < len(R):
             if i in T:
-                _, j, C = T[i]; c, cf = cells(R[i:j + 1], C); c = fix_numbers(c); out.append(dict(type='table', rows=c, conf=cf, y=R[i][0].y0)); i = j + 1; continue
+                _, j, C = T[i]; c, cf = cells(R[i:j + 1], C); join_heads(c, cf, C); c = fix_numbers(c); out.append(dict(type='table', rows=c, conf=cf, y=R[i][0].y0)); i = j + 1; continue
             r = R[i]; t = '  '.join(g.text for g in r); h = max(g.h for g in r); b = dict(text=t, y=min(g.y0 for g in r), y1=max(g.y1 for g in r), h=h, x=r[0].x0, x1=r[-1].x1, conf=min(g.conf for g in r)); i += 1
             k = [q for q in ticks if b['y'] - .3 * h < q[1] + q[2] / 2 < b['y1'] + .3 * h and -1.2 * h < r[0].x0 - (q[0] + q[2]) < 2.5 * h or (abs(q[0] - r[0].x0) < .5 * h and b['y'] - .2 * h < q[1] + q[2] / 2 < b['y1'] + .2 * h)]
             if k: b.update(type='checkbox', ticked=k[0][3], text=re.sub(r'^\s*[\[\(]?[□☐☑Xx0OD\]\)|/VvLl]{1,2}[\]\)]?\s+(?=\S{2})', '', t))
@@ -195,11 +208,12 @@ def num(t):
     return float(t.replace(',', ''))
 
 
-UNIT = re.compile(r'(?<![A-Za-z0-9])([SOoIl0-9]{1,4})(?=\s?(?:kg|g|gm|ml|mm|cm|L|W|किलो|ग्राम|लीटर|मीटर|इंच)(?![A-Za-z]))'); LET = str.maketrans('SsOoIl|ABZ', '5500111482')
+UNIT = re.compile(r'(?<![A-Za-z0-9])([SOoIl0-9]{1,4})(?=\s?(?:kg|g|gm|ml|mm|cm|L|W|किलो|ग्राम|लीटर|मीटर|इंच)(?![A-Za-z]))'); LET = str.maketrans('SsOoIl|।ABZ', '55001111482')
 
 
 def tidy(t):
     """Skg -> 5kg, S00g -> 500g"""
+    t = re.sub(r'\s*[।|]\s*(?=(?:किलो|ग्राम|लीटर|मीटर|इंच|दर्जन|kg|gm|ml|cm|mm)(?![A-Za-z]))', ' 1 ', t).strip()      # a lone stroke before a unit is a one
     return UNIT.sub(lambda m: m.group(1).translate(LET), t)
 
 
@@ -211,7 +225,7 @@ def fix_numbers(T):
         money = sum(bool(re.fullmatch(r'[₹\s]*[\d,]*\.\d\d', v)) for v in V) >= .5 * len(V)
         for r in T[1:]:
             v = r[c].strip()
-            if re.fullmatch(r'[₹\d.,\sSsOoIl|ABZ]+', v) and (len(v) < 3 or sum(x.isdigit() for x in v) >= .5 * len(v)):
+            if re.fullmatch(r'[₹\d.,\sSsOoIl|।ABZ]+', v) and (len(v) < 3 or sum(x.isdigit() for x in v) >= .5 * len(v)):
                 v = v.translate(LET)
                 if money and not re.fullmatch(r'(₹\s?)?\d{1,3}(,\d{2,3})*\.\d\d', v):     # leave amounts that are already well formed alone
                     d = re.sub(r'[^\d]', '', v)
