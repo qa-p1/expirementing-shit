@@ -234,6 +234,17 @@ function beam(p, T, C) { // letters that are likely AND form words people use
   return best;
 }
 
+function fixdate(t) { // a line that is a date: no gaps around its marks, and a straight stroke read as 1 becomes a slash when that alone makes it a real date
+  const m = t.trim().match(/^((?:date|dt|दिनांक|ता)\s*[.:;-]*\s*)?([\doOlI|\/.\-\s]{5,16})$/i);
+  if (!m || !/\d/.test(m[2])) return t;
+  const a = m[1] || '', b = m[2].trim().replace(/\s*([\/.\-|])\s*/g, '$1').replace(/(\d)[oO]/g, '$10').replace(/[oO](?=\d)/g, '0'), ok = (d, o, y) => +d >= 1 && +d <= 31 && +o >= 1 && +o <= 12 && (y.length === 2 || (+y >= 1900 && +y <= 2099));
+  for (const [p, s] of [[/^(\d{1,2})([\/.\-])(\d{1,2})[\/.\-](\d{4}|\d{2})$/, 0], [/^(\d{1,2})(\/)(\d{1,2})[1lI|]((?:19|20)\d\d)$/, 1], [/^(\d{1,2})[1lI|](\d{1,2})(\/)((?:19|20)\d\d|\d\d)$/, 2], [/^(\d{1,2})(\/)(\d{1,2})\s((?:19|20)\d\d)$/, 1]]) {
+    const q = b.match(p); if (!q) continue;
+    const [d, o, y] = s === 2 ? [q[1], q[2], q[4]] : [q[1], q[3], q[4]];
+    if (ok(d, o, y) && (s !== 2 || a || y.length === 4)) return a + (s === 0 ? b : `${d}/${o}/${y}`);
+  }
+  return t;
+}
 async function read(im, b, model, flip) {
   const { o, W, P } = strip(im, b, flip), s = await session(model), R = await s.run({ x: new ort.Tensor('float32', o, [1, 1, 48, P]) }), out = R.p, C = out.dims[2], T = Math.min(out.dims[1], (W >> 2) + 1), p = out.data;
   let prev = 0, g = '', sum = 0, n = 0, low = 1; const wl = [1];
@@ -246,7 +257,7 @@ async function read(im, b, model, flip) {
   let text = low < .97 ? beam(p, T, C) : g; const A = text.split(' '), G = g.split(' ');
   if (A.length !== G.length && A.length < G.length / 2) text = g;
   const U = text.split(' ');
-  return { text: text.replace(/\s+/g, ' ').trim(), conf: sum / n, unsure: U.length === wl.length ? U.filter((w, i) => wl[i] < .45 && w.length > 1) : [] };
+  return { text: fixdate(text.replace(/\s+/g, ' ').trim()), conf: sum / n, unsure: U.length === wl.length ? U.filter((w, i) => wl[i] < .45 && w.length > 1) : [] };
 }
 
 /* ---------- layout ---------- */

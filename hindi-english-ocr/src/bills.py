@@ -49,7 +49,15 @@ def text(r):
     if k<.95: return r.choice(['No.','Bill No.','No','Mob.','Ph.'])+' '+(str(r.randint(6*10**9,10**10-1)) if r.random()<.45 else str(r.randint(1,9999)))
     if k<.97: return str(r.randint(6*10**9,10**10-1))
     return item(r)
-CELLS=bool(os.environ.get('CELLS'))
+DATES=bool(os.environ.get('DATES'));CELLS=bool(os.environ.get('CELLS')) or DATES
+def dates(r):
+    """dates and short numbers the way people really write them: wide gaps, tiny raised zeros, a straight stroke for a slash. The gaps are never part of the answer"""
+    k=r.random();d,m=r.randint(1,31),r.randint(1,12);y=r.choice([r.randint(2000,2035),r.randint(2000,2035),r.randint(1900,1999)]);s=r.choice('////--.');z=r.random()<.6;D=f'{d:02d}' if z else str(d);M=f'{m:02d}' if z else str(m);Y=str(y) if r.random()<.65 else f'{y%100:02d}'
+    if k<.74:return D+s+M+s+Y
+    if k<.79:return r.choice(['Date ','Date: ','Dt. ','DATE '])+D+s+M+s+Y
+    if k<.83:return M+s+Y
+    if k<.86:return f"{D} {r.choice(['Jan','Feb','March','April','May','June','July','Aug','Sept','Oct','Nov','Dec'])} {Y}"
+    return str(r.choice([r.randint(1,99),r.randint(100,999),r.randint(100,999),r.randint(1000,9999)]))
 def cells(r):
     """what new suppliers' bills get wrong: dates and sizes with every kind of slash, and several table cells read in one go"""
     sz=lambda:(lambda a:f"{a}{r.choice(['/','/','/','X','x','-'])}{a+r.choice([2,4,6,8,10,12])}")(r.randrange(18,46,2));am=lambda:(comma if r.random()<.25 else str)(amount(r))
@@ -67,12 +75,12 @@ def pen(h,w): return np.zeros((h,w),np.float32)
 class Hand:
     """one person's writing for one line"""
     def __init__(s,r,B,w):
-        s.r=r;s.d=B[w];m=[x[1] for c in '0123456789' for x in s.d[c][:2]];s.t=float(np.clip(np.median([(a>110).sum()/max(1,cv2.countNonZero(cv2.morphologyEx((a>110).astype(np.uint8),cv2.MORPH_GRADIENT,np.ones((3,3),np.uint8))))*2.6 for a in m]),2,6));s.wave=r.random()<.35;s.far=r.random()<.25;s.gap=r.uniform(-3,7);s.sc=r.uniform(.8,1.12);s.sq=r.uniform(.78,1.08)
+        s.r=r;s.d=B[w];m=[x[1] for c in '0123456789' for x in s.d[c][:2]];s.t=float(np.clip(np.median([(a>110).sum()/max(1,cv2.countNonZero(cv2.morphologyEx((a>110).astype(np.uint8),cv2.MORPH_GRADIENT,np.ones((3,3),np.uint8))))*2.6 for a in m]),2,6));s.wave=r.random()<.35;s.far=r.random()<.25;s.gap=r.uniform(-3,7);s.sc=r.uniform(.8,1.12);s.sq=r.uniform(.78,1.08);s.air=(r.choice([0,r.uniform(0,20),r.uniform(10,70)]) if DATES else 0);s.tiny=DATES and r.random()<.4;s.lift=r.uniform(-.1,.55);s.tz=r.uniform(.4,.75)
     def glyph(s,c):
         """ink map and the height of its foot above the line"""
         r=s.r
         if c in s.d:
-            o,a=r.choice(s.d[c]);f=s.sc*r.uniform(.93,1.07)*(1. if c.isdigit() else 1.);return cv2.resize(a,(max(3,round(a.shape[1]*f*s.sq)),max(6,round(a.shape[0]*f))),interpolation=cv2.INTER_AREA).astype(np.float32)/255,round(o*f)
+            o,a=r.choice(s.d[c]);f=s.sc*r.uniform(.93,1.07)*(s.tz if s.tiny and c=='0' else 1.);o-=(s.lift*(1-f/s.sc)*40/max(f,.1) if s.tiny and c=='0' else 0);return cv2.resize(a,(max(3,round(a.shape[1]*f*s.sq)),max(6,round(a.shape[0]*f))),interpolation=cv2.INTER_AREA).astype(np.float32)/255,round(o*f)
         t=max(1,round(s.t));H=40*s.sc;j=lambda v:r.uniform(-v,v);L=lambda im,P:cv2.polylines(im,[np.int32([[round(x*8),round(y*8)] for x,y in P])],False,1.,t,cv2.LINE_AA,3)
         if c in '.,': im=pen(int(t*3+6),int(t*2+6));y=3+t;L(im,[(3+t/2,y),(3+t/2+(j(1) if c=='.' else -t*.8),y+(j(1) if c=='.' else t*1.8+2))]);return im,round((1 if c=='.' else 8)*s.sc)
         if c=='/' and CELLS:
@@ -109,7 +117,9 @@ class Hand:
             else:
                 g=s.glyph(c);i+=1
                 if g is None: return None
+            if s.air and c in '/-.' and i>1:x+=s.air*r.uniform(.6,1.4)
             G.append((x,)+g);x+=max(3,g[0].shape[1]+s.gap*r.uniform(.4,1.3))
+            if s.air and c in '/-.':x+=s.air*r.uniform(.6,1.4)
         up=max(a.shape[0]-o for _,a,o in G)+6;dn=max(o for _,_,o in G)+6;W=int(x)+14;C=pen(int(up+max(dn,4))+10,W)
         for x,a,o in G:
             y=int(up-a.shape[0]+o+drift*x*.5+r.uniform(-1.5,1.5));y=min(max(0,y),C.shape[0]-a.shape[0]);x=int(max(0,x));w=min(a.shape[1],W-x);C[y:y+a.shape[0],x:x+w]=np.maximum(C[y:y+a.shape[0],x:x+w],a[:,:w])
@@ -135,7 +145,7 @@ def words(k):
         P=pickle.load(open(f'data/bank/words_{l}_{k}.pkl','rb'));[IDX.setdefault(t,[]).append(a) for t,a in P if tidy(a)];WORDS[l]=[(t,) for t in sorted({t for t,_ in P if t in IDX})]
 def make(r,B,W,t=None):
     for _ in range(20):
-        s=t or (cells(r) if CELLS else text(r))
+        s=t or (dates(r) if DATES else cells(r) if CELLS else text(r))
         if t is None and r.random()<HD: s=s.translate(DEV)
         u=''.join(x.split('\x02')[-1] for x in s.split('\x01'));al=any(c.isalpha() and c!='x' for c in u);w=r.choice(W[1] if al else W[0]);D=B[w];s=s if all(not c.isalpha() or c in D or c in 'xX' for c in u) else None
         if not s: continue

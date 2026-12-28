@@ -10,6 +10,18 @@ med = lambda x, d=0.: float(st.median(x)) if len(x) else d
 
 
 # ---------------------------------------------------------------- reading one line
+def isdate(d, m, y): return 1 <= int(d) <= 31 and 1 <= int(m) <= 12 and (len(y) == 2 or 1900 <= int(y) <= 2099)
+def fixdate(t):
+    """a line that is a date: no gaps around its marks, and a straight stroke read as 1 becomes a slash when that alone makes it a real date"""
+    m = re.fullmatch(r'((?:date|dt|दिनांक|ता)\s*[.:;-]*\s*)?([\doOlI|/.\-\s]{5,16})', t.strip(), re.I | re.A)
+    if not m or not re.search(r'\d', m[2]): return t
+    a, b = m[1] or '', re.sub(r'\s*([/.\-|])\s*', r'\1', m[2].strip()); b = re.sub(r'(?<=\d)[oO]|[oO](?=\d)', '0', b)
+    for p, s in ((r'(\d{1,2})([/.\-])(\d{1,2})[/.\-](\d{4}|\d{2})', 0), (r'(\d{1,2})(/)(\d{1,2})[1lI|]((?:19|20)\d\d)', 1), (r'(\d{1,2})[1lI|](\d{1,2})(/)((?:19|20)\d\d|\d\d)', 2), (r'(\d{1,2})(/)(\d{1,2})\s((?:19|20)\d\d)', 1)):
+        q = re.fullmatch(p, b)
+        if q:
+            d, mo, y = (q[1], q[2], q[4]) if s == 2 else (q[1], q[3], q[4])
+            if isdate(d, mo, y) and (s != 2 or a or len(y) == 4): return a + (b if s == 0 else f'{d}/{mo}/{y}')
+    return t
 class Reader:
     def __init__(s, onnx, words=None, threads=2):
         s.s = sess(onnx, threads); base = re.sub(r'(_int8|_fp16)?\.onnx$', '', onnx)
@@ -35,7 +47,11 @@ class Reader:
             if len(D) == len(W):                       # same number of words: keep the positions, take the dictionary spelling
                 for w_, d in zip(W, D): w_[0] = d
             else: t = g
-        return ' '.join(t.split()), sum(q) / len(q), W
+        t = ' '.join(t.split()); f = fixdate(t)
+        if f != t:
+            t = f
+            if ' ' not in f and W: W = [[f, W[0][1], W[-1][2], min(w_[3] for w_ in W)]]
+        return t, sum(q) / len(q), W
 
 
 # ---------------------------------------------------------------- making the photo straight

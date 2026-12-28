@@ -3,7 +3,7 @@ import sys,os,time,math,glob,random,argparse,json,copy; sys.path.insert(0,os.pat
 import torch,torch.nn as nn,torch.nn.functional as F
 from shard import *
 P=argparse.ArgumentParser(); A=P.add_argument
-A('--root',default='.'); A('--init'); A('--hf',default='models/PP-OCRv6_small_rec_st'); A('--out',default='run'); A('--steps',type=int,default=1000); A('--minutes',type=float,default=1e9); A('--px',type=int,default=48*320*256); A('--lr',type=float,default=1e-3); A('--workers',type=int,default=4); A('--mix',default=''); A('--eval_every',type=int,default=1000); A('--warm',type=int,default=300); A('--wd',type=float,default=.02); A('--teacher',default=''); A('--resume',action='store_true'); A('--bb_lr',type=float,default=.5); A('--t_hf',default='models/PP-OCRv6_medium_rec_st'); A('--kd',type=float,default=1.); A('--deep',default=''); A('--deep_lr',type=float,default=4.)
+A('--root',default='.'); A('--init'); A('--hf',default='models/PP-OCRv6_small_rec_st'); A('--out',default='run'); A('--steps',type=int,default=1000); A('--minutes',type=float,default=1e9); A('--px',type=int,default=48*320*256); A('--lr',type=float,default=1e-3); A('--workers',type=int,default=4); A('--mix',default=''); A('--eval_every',type=int,default=1000); A('--warm',type=int,default=300); A('--wd',type=float,default=.02); A('--teacher',default=''); A('--resume',action='store_true'); A('--bb_lr',type=float,default=.5); A('--t_hf',default='models/PP-OCRv6_medium_rec_st'); A('--kd',type=float,default=1.); A('--deep',default=''); A('--self_kd',type=float,default=.4); A('--deep_lr',type=float,default=4.)
 def charset(root='.'): return open(f'{root}/data/charset.txt',encoding='utf8').read().rstrip('\n')
 class Block(nn.Module):
     """look at neighbours (depth-wise conv), then at the whole line (attention), then think (mlp)"""
@@ -33,7 +33,9 @@ class Net(nn.Module):
         if deep: k,d=map(int,deep.split('x')); s.deep=Deep(m.config.backbone_config.block_configs[-1][-1][2],d,k,n)
     def forward(s,x):
         if x.shape[1]==1: x=x.expand(-1,3,-1,-1)
-        f=s.bb(x).feature_maps[-1]; f=F.avg_pool2d(f,(3,1)); o=s.fc(s.drop(s.enc(f).last_hidden_state)); return o if s.deep is None else o+s.deep(f.squeeze(2).transpose(1,2))
+        f=s.bb(x).feature_maps[-1]; f=F.avg_pool2d(f,(3,1)); o=s.fc(s.drop(s.enc(f).last_hidden_state))
+        if s.deep is None: return o
+        z=o+s.deep(f.squeeze(2).transpose(1,2)); return (o,z) if s.training else z
 class Data(torch.utils.data.IterableDataset):
     """endless batches of similar-width images with a constant pixel budget"""
     def __init__(s,files,mix,px,seed): s.f,s.mix,s.px,s.seed=files,mix,px,seed
@@ -56,7 +58,7 @@ class Data(torch.utils.data.IterableDataset):
             for kk in set(q.k): by.setdefault(kk,[]).append((j,np.where(k==kk)[0]))
         ks=[k for k in by if s.mix.get(k,1)>0]; wt=[s.mix.get(k,1.) for k in ks]; fl={k:([j for j,_ in by[k]],[len(i) for _,i in by[k]],{j:i for j,i in by[k]}) for k in ks}; buf={}
         while not (isinstance(s.f,str) and time.time()-T>240):
-            k=r.choices(ks,wt)[0]; J,N,I=fl[k]; j=r.choices(J,N)[0]; i=int(I[j][r.randrange(len(I[j]))]); im=R[j].img(i); t=R[j].t[i]; im,t=join(r,R[j],i,im,t) if (k in('wild_hi','hand_hi','ht_hand') or k in('hand_en','word_in') and ' ' not in t) and r.random()<(.35 if k in('wild_hi','hand_hi') else .5) else recombine(r,R[j],i,im,t) if CUT.get(id(R[j])) and r.random()<.45 else (im,t); im=augh(r,im) if k in HANDS and im.shape[1]>=32 and r.random()<.75 else im; im=aug(r,im); w=im.shape[1]
+            k=r.choices(ks,wt)[0]; J,N,I=fl[k]; j=r.choices(J,N)[0]; i=int(I[j][r.randrange(len(I[j]))]); im=R[j].img(i); t=R[j].t[i]; im,t=join(r,R[j],i,im,t) if (k in('wild_hi','wild_v','hand_hi','ht_hand') or k in('hand_en','word_in','word_ssl','word_hi','num_ssl') and ' ' not in t) and r.random()<({'wild_hi':.35,'wild_v':.35,'hand_hi':.35,'num_ssl':.15}.get(k,.5)) else recombine(r,R[j],i,im,t) if CUT.get(id(R[j])) and r.random()<.45 else (im,t); im=augh(r,im) if k in HANDS and im.shape[1]>=32 and r.random()<.75 else im; im=aug(r,im); w=im.shape[1]
             if w//4<len(t)+sum(a==b for a,b in zip(t,t[1:]))+1: im=cv2.resize(im,(int((len(t)*1.25+4)*4),48)); w=im.shape[1]
             if w>1600: continue
             b=(w+63)//64*64 if w<=512 else (w+127)//128*128; L=buf.setdefault(b,[]); L.append((im,t))
@@ -79,7 +81,7 @@ def join(r,R,i,im,t):
         if n: a,b=I[n-1][:,-3:].astype(np.float32),q[:,:3].astype(np.float32); g=r.randint(5,22); f=np.linspace(0,1,g)[None]; o.append(np.clip(np.percentile(a,70)*(1-f)+np.percentile(b,70)*f+np.random.normal(0,2,(48,g)),0,255).astype(np.uint8))
         o.append(q)
     return np.concatenate(o,1),' '.join(T)
-CUT={}; HANDS={'ht_hand','hand_en','gnhk','hand_hi','cam_en','bentham','notes_en','notes_u','wild_hi','wild_u','page_hi','page_en','page_messy','word_in','bill','number','mybill','note_hi'}
+CUT={}; HANDS={'ht_hand','hand_en','gnhk','hand_hi','cam_en','bentham','notes_en','notes_u','wild_hi','wild_u','page_hi','page_en','page_messy','word_in','bill','number','mybill','note_hi','word_ssl','num_ssl','word_hi','real_hand','wild_v','date'}
 def clean(q,C):
     """the emptiest column near each word gap, or None where letters touch"""
     d=np.clip(int(np.percentile(q[::3,::5],70))-q[1:-1].astype(np.int16),0,None); d[d<18]=0; d=d.sum(0).astype(np.float32); lim=.06*float(np.partition(d,int(.9*len(d))-1)[int(.9*len(d))-1])+1; v=cv2.blur(d[None],(3,1))[0]; o=[]
@@ -184,11 +186,16 @@ def main():
         for g in opt.param_groups: g['lr']=a.lr*g['m']*f
         x=((x.to(dev,non_blocking=True).float()/255-.5)/.5)[:,None]; y=torch.tensor([C[c] for q in t for c in q],device=dev,dtype=torch.long); yl=torch.tensor([len(q) for q in t],device=dev)
         with torch.autocast(dev,dtype=torch.bfloat16 if (bf or dev=='cpu') else torch.float16,enabled=dev=='cuda'): z=net(x)
+        small=None
+        if isinstance(z,tuple): small,z=z
         lp=z.float().log_softmax(-1).transpose(0,1); kl=0.
         if tea is not None:
             with torch.no_grad(),torch.autocast(dev,dtype=torch.bfloat16 if (bf or dev=='cpu') else torch.float16,enabled=dev=='cuda'): zt=tea(x)
             lt=zt.float().log_softmax(-1).transpose(0,1); k=(lt.exp()*(lt-lp)).sum(-1).sum(0); nb=(lt.argmax(-1)>0).sum(0).clamp(min=1); kl=(k/nb**.5).mean()/3; tk+=float(kl.detach()) if (s+1)%10==0 else 0
         L=F.ctc_loss(lp,y,torch.full((len(t),),lp.shape[0],device=dev),yl,reduction='none',zero_infinity=True); L=((L*(yl>0))/yl.clamp(min=1)**.5).mean()/3; L=L+a.kd*kl
+        if small is not None:      # the model without the extra depth learns in the same run: from the answers and from its bigger self
+            ls=small.float().log_softmax(-1).transpose(0,1); Ls=F.ctc_loss(ls,y,torch.full((len(t),),ls.shape[0],device=dev),yl,reduction='none',zero_infinity=True); lt=lp.detach(); k=(lt.exp()*(lt-ls)).sum(-1).sum(0); nb=(lt.argmax(-1)>0).sum(0).clamp(min=1); kb=(k/nb**.5).mean()/3; tk+=float(kb.detach()) if (s+1)%10==0 else 0
+            L=.55*L+.45*((Ls*(yl>0))/yl.clamp(min=1)**.5).mean()/3+a.self_kd*kb
         opt.zero_grad(set_to_none=True); sc.scale(L).backward(); sc.unscale_(opt); torch.nn.utils.clip_grad_norm_(net.parameters(),5.); sc.step(opt); sc.update(); s+=1; tl+=float(L.detach()) if s%10==0 else 0; n+=len(t)
         d=min(.9995,(1+s)/(20+s))
         with torch.no_grad():
@@ -197,5 +204,6 @@ def main():
         end=s>=a.steps or (time.time()-T0)/60>=a.minutes
         if s%a.eval_every==0 or end:
             R=evaluate(ema,a.root,cs,dev,sets); print('EVAL',s,json.dumps({k:[v['CER'],v['exact']] for k,v in R.items()}),flush=True); save(s); t0=time.time(); n=0
+            if ema.deep is not None: dd=ema.deep; ema.deep=None; R=evaluate(ema,a.root,cs,dev,sets); ema.deep=dd; print('EVAL_SMALLER',s,json.dumps({k:[v['CER'],v['exact']] for k,v in R.items()}),flush=True); t0=time.time(); n=0
         if end: break
 if __name__=='__main__': main()
