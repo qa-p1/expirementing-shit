@@ -37,9 +37,10 @@ async function session(name) {
 
 /* A second worker reads every other piece on another processor core. It gets the reader's bytes from here, so nothing is downloaded twice.
    If it cannot start or fails, this worker reads everything itself. */
+const PHONE = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent || ''), lent = new Set(); // on a phone only the small reader is doubled: two big ones could need too much memory
 let mate = null; const asks = new Map(), HELPER = self.name === 'mate';
 function lend(name, b) {
-  if (HELPER || mate === false || (navigator.hardwareConcurrency || 1) < 4) return;
+  if (HELPER || mate === false || (navigator.hardwareConcurrency || 1) < 4 || PHONE && name !== 'fast') return;
   try {
     if (!mate) {
       mate = new Worker('worker.js', { name: 'mate' });
@@ -47,7 +48,7 @@ function lend(name, b) {
       mate.onerror = e => { e.preventDefault?.(); stop(); };
       mate.onmessage = e => { if (e.data.fail) return stop(); const f = asks.get(e.data.ask); asks.delete(e.data.ask); f && f(e.data.r); };
     }
-    mate.postMessage({ lend: name, b }, [b.buffer]);
+    mate.postMessage({ lend: name, b }, [b.buffer]); lent.add(name);
   } catch { mate = false; }
 }
 let asked = 0;
@@ -224,8 +225,13 @@ function ink(o, W, P) { // faint writing on light paper is made darker
 }
 
 const EDGE = /^[।,.\-:;()"'!?/|*]+|[।,.\-:;()"'!?/|*]+$/g;
+const AFTER = new Set('pcs pic mtr mts doz box set nos pkt bag ltr gms inch feet days hrs min year yrs mm cm'.split(' '));
+function odd(w) { // a digit in the middle of a word, or one stuck to its front: sch6me, 2inc
+  const n = (w.match(/[0-9]/g) || []).length; if (!n || !/^[A-Za-z0-9]+$/.test(w) || (w.match(/[A-Za-z]/g) || []).length < 2 * n) return false;
+  const m = w.match(/^[0-9]([A-Za-z]{3,})$/); return /[A-Za-z][0-9]+[A-Za-z]/.test(w) || !!m && !AFTER.has(m[1].toLowerCase());
+}
 function prior(w) {
-  w = w.replace(EDGE, '');
+  w = w.replace(EDGE, ''); if (odd(w)) return -15 - .25 * w.length;
   if (!w || /[\d०-९]/.test(w) || !/[A-Za-z\u0900-\u097f]/.test(w)) return -9;
   const v = words.get(w) ?? words.get(w.toLowerCase());
   return v ?? -15 - .25 * [...w].length;
@@ -304,7 +310,7 @@ async function share(L, model, note) { // two workers take the next unread piece
       if (!far) await pause(); // lets the other worker's answers in
     }
   };
-  await Promise.all(mate && L.length > 3 ? [work(true), work(false)] : [work(false)]);
+  await Promise.all(mate && lent.has(model) && L.length > 3 ? [work(true), work(false)] : [work(false)]);
   return R;
 }
 let shelf = null; // the word list sorted by length, with a fingerprint of the letters in each word
@@ -319,7 +325,7 @@ function mend(D, conf, Z, T, C) { // a word that no list knows and that was not 
   let base = null; const k = /[\u0900-\u097f]/.test(D.join(' ')) ? .25 : .7, fit = E => Z.reduce((a, z, j) => a + (j ? k : 1) * likely(z, T, C, E.join(' ')), 0);
   for (let i = 0; i < D.length; i++) {
     const w = D[i], c = w.replace(/^[।,.\-:;()"'!?/|*]+|[।,.\-:;()"'!?/|*]+$/g, '');
-    if (conf[i] > .98 || c.length < 4 || !/^(?:[A-Za-z']+|[\u0900-\u0963\u0970-\u097f]+)$/.test(c) || prior(w) >= -15) continue;
+    if (conf[i] > .98 || c.length < 4 || !(/^(?:[A-Za-z']+|[\u0900-\u0963\u0970-\u097f]+)$/.test(c) || odd(c)) || prior(w) >= -15) continue;
     if (base === null) base = fit(D);
     let best = [0, w, base]; const up = 2 * [...c].filter(a => a >= 'A' && a <= 'Z').length > c.length, first = c[0] >= 'A' && c[0] <= 'Z';
     for (const x of near(c.toLowerCase(), c.length < 6 ? 1 : 2)) {

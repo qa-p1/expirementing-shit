@@ -8,6 +8,11 @@ def build(out,nh=60000,ne=40000):
     s=[]
     for c,n in((H,nh),(E,ne)): N=sum(c.values()); d=collections.defaultdict(list); [d[int(round(-2*math.log(k/N)))].append(w) for w,k in c.most_common(n) if k>=3]; s.append('\n'.join(f'{q} '+' '.join(sorted(ws)) for q,ws in sorted(d.items())))
     b=zlib.compress('\n\n'.join(s).encode(),9); open(out,'wb').write(b); return len(b)
+AFTER=set('pcs pic mtr mts doz box set nos pkt bag ltr gms inch feet days hrs min year yrs mm cm'.split())
+def odd(w):
+    """a digit in the middle of a word, or one stuck to its front: sch6me, 2inc"""
+    n=len(re.findall(r'[0-9]',w)); m=re.fullmatch(r'[0-9]([A-Za-z]{3,})',w)
+    return bool(n) and len(re.findall('[A-Za-z]',w))>=2*n and bool(re.fullmatch('[A-Za-z0-9]+',w)) and bool(re.search('[A-Za-z][0-9]+[A-Za-z]',w) or m and m[1].lower() not in AFTER)
 class Lex:
     def __init__(s,path,al=.35,oov=-15.):
         s.al,s.oov=al,oov; s.d={}
@@ -15,6 +20,7 @@ class Lex:
             for l in part.split('\n'): q,*w=l.split(' '); v=-int(q)/2; s.d.update((x,v) for x in w)
     def word(s,w):
         w=w.strip('।,.-:;()"\'!?/|*')
+        if odd(w): return s.oov-.25*len(w)
         if not w or re.search(r'\d',w) or not re.search(r'[A-Za-z\u0900-\u097f]',w): return -9.
         v=s.d.get(w); v=v if v is not None else s.d.get(w.lower())
         return v if v is not None else s.oov-.25*len(w)

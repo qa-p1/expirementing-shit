@@ -4,7 +4,7 @@ import sys, os, re, json, math, zlib, zipfile, io, statistics as st
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cv2
 from ocr import Detector, crop, sess
-from lexdec import Lex
+from lexdec import Lex, odd
 
 med = lambda x, d=0.: float(st.median(x)) if len(x) else d
 
@@ -81,7 +81,7 @@ class Reader:
         L = None
         for i, w in enumerate(D):
             c = w.strip(MARKS)
-            if conf[i] > CLEAR or len(c) < 4 or not re.fullmatch(r"[A-Za-z']+|[\u0900-\u0963\u0970-\u097f]+", c) or s.lex.word(w) >= s.lex.oov: continue
+            if conf[i] > CLEAR or len(c) < 4 or not (re.fullmatch(r"[A-Za-z']+|[\u0900-\u0963\u0970-\u097f]+", c) or odd(c)) or s.lex.word(w) >= s.lex.oov: continue
             if L is None: L = [np.log(np.maximum(z, 1e-6)) for z in Z]; k = .25 if re.search('[\u0900-\u097f]', ' '.join(D)) else .7; fit = lambda T: sum(f * likely(l, [s.i[a] for a in ' '.join(T)]) for f, l in zip((1, k), L)); base = fit(D)
             best = (0, w, base)
             for x in s.near(c.lower(), 1 if len(c) < 6 else 2):
