@@ -98,7 +98,7 @@ function draw(r) {
     const c = el('ul', 'checks'), chk = (ok, y, n) => { if (ok == null) return; const l = el('li', ok ? 'y' : 'n'); l.innerHTML = ok ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>' : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v7M8 12v2" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>'; l.append(ok ? y : n); c.append(l); };
     const I = (f.items || []).filter(i => i.ok != null), wrong = I.filter(i => !i.ok).length;
     if (I.length) chk(!wrong, 'Quantity × rate matches on every row', wrong + (wrong === 1 ? ' row does' : ' rows do') + ' not multiply out');
-    chk(f.itemsOk, 'Items add up', 'Items do not add up to the subtotal'); chk(f.totalOk, 'Total adds up', 'Total does not match its parts');
+    chk(f.itemsOk, 'Items add up', 'Items do not add up to the written total'); chk(f.totalOk, 'Total adds up', 'Total does not match its parts');
     if (f.gstin) chk(f.gstinOk, 'GSTIN is valid in form', 'GSTIN fails its check digit');
     if (c.childElementCount) sum.append(c);
   }

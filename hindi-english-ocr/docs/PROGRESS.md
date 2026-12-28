@@ -117,3 +117,25 @@ Version 1 on the first samples of the hard exam (`src/hard.py`), letters wrong /
 - The rest has clear patterns: the Indian cursive r read as n (most common English mistake), and in Hindi त/न, क/फ, ी/ो.
 - 300 pages per language are locked as the exam. The others are cut into labelled lines (`src/pages2lines.py`).
 
+### Handwritten bills without printed columns (scanner only, no training)
+- `decor()`: a brand name printed all over a cover is recognised (same word many times, spread both ways) and ignored. It had also fooled the straightening; `lean()` finds the tilt again from the rows that are left.
+- `src/handbill.py` (also in `web/site/worker.js`): quantity x rate = amount decides which number is which. A number is corrected only when the two others prove it and the reading was close. Rows that do not work out are shown as read, never hidden. The written total is compared with the sum.
+- One real bill, the one it was developed on: all numbers right with all three readers in the app. Unseen bills are the real test, still to come. The 24 computer-made bills are unchanged (phone 1,073 of 1,158 cells before and after).
+
+### Training data prepared so far
+| Set | Size | Source |
+|---|---|---|
+| Lines from full pages, writers all over India | 27,321 Hindi, 31,371 English | ICDAR 2024 HWD, IIIT Hyderabad |
+| English words by Indian writers | about 77,000 | same |
+| Handwritten numbers | about 70,000 (one group of 500 writers is exam only) | NIST Special Database 19 |
+| Messy student notes with crossed-out words | 296 pages, 60 more are exam only | Student Messy Handwritten Dataset, RMIT (CC BY-NC) |
+| Handwritten bill lines | 132,000 | `src/bills.py`, composed from 295,000 single digits (`src/bank.py`) and alphabets (`src/letters.py`) of about 2,760 people, plus real words |
+
+Traps found while checking by eye:
+- The "GoodNotes" set on Hugging Face is GNHK under another name. A cheque set contains IAM lines, which are in the exam. Neither is used.
+- The word pictures come from the same pages as the page exam, so words from exam pages are held out.
+- CVL digit strings have wide gaps that the answers leave out ("359 910" / 359910), so only their single digits are used.
+- Word answers leave out visible commas and full stops; `src/repunct.py` puts them back.
+- 10 of 363 alphabets had letters shifted by one after cutting. Found by letting every writer write known words and reading them.
+- The Hindi word set used for version 1 has only 12 writers, which is why real pages were so much harder than its exam.
+

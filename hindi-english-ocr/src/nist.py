@@ -28,7 +28,7 @@ if sys.argv[1]=='labels':
     with ThreadPoolExecutor(4) as e: O=list(e.map(one,sorted(by)))
     json.dump({k:{q:t for q,(t,_) in v.items()} for k,v,_ in O},open('data/raw/nist/labels.json','w')); print('answers found',sum(len(v) for _,v,_ in O),'of',25*len(O)); print(O[0])
 elif sys.argv[1]=='make':
-    from shard import Writer; os.makedirs('data/hold6',exist_ok=True); a,p=int(sys.argv[2]),int(sys.argv[3]); L=json.load(open('data/raw/nist/labels.json')); W=Writer(f'data/hold6/nist_{a}'); bad=0; n=0
+    from shard import Writer; os.makedirs('data/hold6',exist_ok=True); a,p=int(sys.argv[2]),int(sys.argv[3]); L=json.load(open('data/raw/nist/labels.json')); W={k:Writer(f'data/hold6/{k}_{a}') for k in('numt','numx')}; bad=0; n=0
     for f in F[a::p]:
         im=load(f); R=boxes(im)
         if not R: bad+=1; continue
@@ -38,5 +38,5 @@ elif sys.argv[1]=='make':
                 if not t: continue
                 q=im[y+5:y+z-5,x+6:x+w-6]; c=np.where((q<128).sum(0)>1)[0]
                 if len(c)<4 or c[-1]-c[0]<8*len(t): continue
-                q=q[:,max(0,c[0]-12):c[-1]+13]; W.add(cv2.GaussianBlur(q,(0,0),.8),t,'number'); n+=1
-    W.close(); print('part',a,'numbers',n,'forms skipped',bad,flush=True)
+                q=q[:,max(0,c[0]-12):c[-1]+13]; W['numx' if 'hsf_4' in f else 'numt'].add(cv2.GaussianBlur(q,(0,0),.8),t,'number'); n+=1
+    [w.close() for w in W.values()]; print('part',a,'numbers',n,'forms skipped',bad,flush=True)

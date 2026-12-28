@@ -35,7 +35,7 @@ class Data(torch.utils.data.IterableDataset):
             for kk in set(q.k): by.setdefault(kk,[]).append((j,np.where(k==kk)[0]))
         ks=[k for k in by if s.mix.get(k,1)>0]; wt=[s.mix.get(k,1.) for k in ks]; fl={k:([j for j,_ in by[k]],[len(i) for _,i in by[k]],{j:i for j,i in by[k]}) for k in ks}; buf={}
         while not (isinstance(s.f,str) and time.time()-T>240):
-            k=r.choices(ks,wt)[0]; J,N,I=fl[k]; j=r.choices(J,N)[0]; i=int(I[j][r.randrange(len(I[j]))]); im=R[j].img(i); t=R[j].t[i]; im,t=join(r,R[j],i,im,t) if (k in('wild_hi','hand_hi','ht_hand') or k=='hand_en' and ' ' not in t) and r.random()<(.35 if k in('wild_hi','hand_hi') else .5) else recombine(r,R[j],i,im,t) if CUT.get(id(R[j])) and r.random()<.45 else (im,t); im=augh(r,im) if k in HANDS and im.shape[1]>=32 and r.random()<.75 else im; im=aug(r,im); w=im.shape[1]
+            k=r.choices(ks,wt)[0]; J,N,I=fl[k]; j=r.choices(J,N)[0]; i=int(I[j][r.randrange(len(I[j]))]); im=R[j].img(i); t=R[j].t[i]; im,t=join(r,R[j],i,im,t) if (k in('wild_hi','hand_hi','ht_hand') or k in('hand_en','word_in') and ' ' not in t) and r.random()<(.35 if k in('wild_hi','hand_hi') else .5) else recombine(r,R[j],i,im,t) if CUT.get(id(R[j])) and r.random()<.45 else (im,t); im=augh(r,im) if k in HANDS and im.shape[1]>=32 and r.random()<.75 else im; im=aug(r,im); w=im.shape[1]
             if w//4<len(t)+sum(a==b for a,b in zip(t,t[1:]))+1: im=cv2.resize(im,(int((len(t)*1.25+4)*4),48)); w=im.shape[1]
             if w>1600: continue
             b=(w+63)//64*64 if w<=512 else (w+127)//128*128; L=buf.setdefault(b,[]); L.append((im,t))
@@ -58,7 +58,7 @@ def join(r,R,i,im,t):
         if n: a,b=I[n-1][:,-3:].astype(np.float32),q[:,:3].astype(np.float32); g=r.randint(5,22); f=np.linspace(0,1,g)[None]; o.append(np.clip(np.percentile(a,70)*(1-f)+np.percentile(b,70)*f+np.random.normal(0,2,(48,g)),0,255).astype(np.uint8))
         o.append(q)
     return np.concatenate(o,1),' '.join(T)
-CUT={}; HANDS={'ht_hand','hand_en','gnhk','hand_hi','cam_en','bentham','notes_en','notes_u','wild_hi','wild_u'}
+CUT={}; HANDS={'ht_hand','hand_en','gnhk','hand_hi','cam_en','bentham','notes_en','notes_u','wild_hi','wild_u','page_hi','page_en','page_messy','word_in','bill','number','mybill'}
 def clean(q,C):
     """the emptiest column near each word gap, or None where letters touch"""
     d=np.clip(int(np.percentile(q[::3,::5],70))-q[1:-1].astype(np.int16),0,None); d[d<18]=0; d=d.sum(0).astype(np.float32); lim=.06*float(np.partition(d,int(.9*len(d))-1)[int(.9*len(d))-1])+1; v=cv2.blur(d[None],(3,1))[0]; o=[]

@@ -361,7 +361,7 @@ function layout(S) {
           if (up && f > 0 && C.length > 2 && row.filter(Boolean).length === 1 && up[f]) up[f] += ' ' + row[f]; else G.push(row); // wrapped cell text belongs to the row above
         }
         joinHeads(G, C);
-        out.push({ type: 'table', rows: numbers(G) }); i = j + 1; continue;
+        const q = R.slice(i, j + 1).flat(); out.push({ type: 'table', rows: numbers(G), y: Math.min(...q.map(g => g.cy - g.h / 2)), y1: Math.max(...q.map(g => g.cy + g.h / 2)) }); i = j + 1; continue;
       }
       const r = R[i++], h = Math.max(...r.map(g => g.h)), parts = r.map(g => g.text), text = parts.join('  '), y = Math.min(...r.map(g => g.cy - g.h / 2)), y1 = Math.max(...r.map(g => g.cy + g.h / 2)), b = { text, parts, h, y, y1, x: r[0].x0, x1: r[r.length - 1].x1 };
       if (r.length > 1 && r[1].x0 - r[0].x1 > 1.5 * H) b.type = 'pair';
@@ -454,6 +454,105 @@ function slopes(B, w, h) { // photo taken at an angle: how steep a text line is 
   return f;
 }
 
+function edits(a, b) {
+  let p = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q.push(Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1] ? 1 : 0))); p = q; }
+  return p[b.length];
+}
+function gapTo(H, x, y) { // distance outside a convex outline, 0 inside
+  let inside = true, d = 1e9; const n = H.length; let sg = 0;
+  for (let i = 0; i < n; i++) {
+    const [ax, ay] = H[i], [bx, by] = H[(i + 1) % n], c = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+    if (c) { if (sg && Math.sign(c) !== sg) inside = false; sg = sg || Math.sign(c); }
+    const l = (bx - ax) ** 2 + (by - ay) ** 2 || 1, k = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l)); d = Math.min(d, Math.hypot(x - ax - k * (bx - ax), y - ay - k * (by - ay)));
+  }
+  return inside ? 0 : d;
+}
+function decor(S) { // a brand name printed all over a cover or background: the same word many times, spread both ways
+  const n = S.map(g => g.text.replace(/[^\p{L}\p{N}\p{M}_]/gu, '').toLowerCase()), used = new Set(), out = new Set();
+  n.forEach((t, i) => {
+    if (t.length < 5 || used.has(i)) return;
+    const k = n.map((u, j) => j).filter(j => !used.has(j) && Math.abs(n[j].length - t.length) < 4 && edits(t, n[j]) <= .34 * Math.max(t.length, n[j].length)); k.forEach(j => used.add(j));
+    if (k.length < 6) return;
+    const w = med(k.map(j => S[j].b.w)), h = med(k.map(j => S[j].b.h)), spread = (v, d) => { v.sort((a, b) => a - b); return 1 + v.slice(1).filter((x, i) => x - v[i] > d).length; };
+    if (spread(k.map(j => S[j].b.cx), .3 * w) < 3 || spread(k.map(j => S[j].b.cy), .5 * h) < 3) return;
+    const H = hull(k.flatMap(j => { const b = S[j].b, c = Math.cos(b.t), q = Math.sin(b.t); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [b.cx + x * b.w / 2 * c - y * b.h / 2 * q, b.cy + x * b.w / 2 * q + y * b.h / 2 * c]); })); k.forEach(j => out.add(j));
+    S.forEach((g, j) => { if (out.has(j)) return; const d = gapTo(H, g.b.cx, g.b.cy); if (d < 1.5 * w && (n[j].length < 3 || (n[j].length < 9 && d < .3 * w && !/^\d+$/.test(n[j])))) out.add(j); });
+  });
+  return out;
+}
+function lean(S) { // the tilt at which the pieces fall into the clearest rows
+  if (S.length < 6) return 0;
+  const h = med(S.map(g => g.b.h)), W = S.filter(g => g.b.w > 2.2 * g.b.h).map(g => g.b.t * 180 / Math.PI), a0 = W.length ? med(W) : 0; let best = [-1, 0];
+  for (let a = -15; a <= 15; a += .5) {
+    const t = a * Math.PI / 180, v = S.map(g => g.b.cy * Math.cos(t) - g.b.cx * Math.sin(t)); let c = 0;
+    for (const x of v) for (const y of v) c += Math.exp(-(((x - y) / (.22 * h)) ** 2));
+    c = c / v.length * Math.exp(-(((a - a0) / 6) ** 2)); if (c > best[0]) best = [c, a];
+  }
+  return best[1] * Math.PI / 180;
+}
+
+// handwritten shop bills without printed columns: quantity x rate = amount shows which number is which. A number is only corrected when the other two prove it
+const DIG = { o: '0', O: '0', D: '0', Q: '0', l: '1', I: '1', i: '1', '|': '1', a: '3', y: '4', s: '5', S: '5', b: '6', g: '9', z: '2', Z: '2', B: '8', T: '7' }, dig = t => t.replace(/./gu, c => DIG[c] || c);
+const UNIT = { pc: 'Pc', pcs: 'Pcs', kg: 'Kg', mtr: 'Mtr', mt: 'Mtr', ltr: 'Ltr', doz: 'Doz', dz: 'Doz', box: 'Box', set: 'Set', nos: 'Nos', pkt: 'Pkt', bag: 'Bag', gm: 'Gm' };
+const HEADS = /\b(qty|quantity|rate|price|amount|amt|particulars?|description|item|hsn|total)\b|मात्रा|दर|राशि|विवरण|मूल्य|रकम/gi;
+function value(t) { t = t.trim().replace(/^(rs\.?|₹)\s*/i, '').replace(/(\/-|\/=|-\/|=)$|[.=]\s?00$/, '').replace(/[, ]/g, ''); return /^\d{1,9}(\.\d{1,2})?$/.test(t) ? +t : null; }
+const show = v => v === Math.trunc(v) ? String(v) : v.toFixed(2), whole = v => Math.abs(v - Math.round(v)) < 1e-9;
+function size(t) {
+  let m = t.match(/^([\p{L}\p{N}]{2})\s*[/\-–xX×|]\s*([\p{L}\p{N}]{2})$/u), c = m ? [m[1], m[2]] : /^[\p{L}\p{N}]{4}$/u.test(t) ? [t.slice(0, 2), t.slice(2)] : /^[\p{L}\p{N}]{2}[1lI7][\p{L}\p{N}]{2}$/u.test(t) ? [t.slice(0, 2), t.slice(3)] : null;
+  if (!c) return null; const [a, b] = c.map(dig);
+  return /^\d+$/.test(a) && /^\d+$/.test(b) && +a >= 14 && +a < +b && +b <= 60 && b - a <= 14 ? a + '/' + b : null;
+}
+function solve(tok, amount) {
+  const N = []; tok.forEach((t, i) => {
+    const v = value(t), c = (/\d/.test(t) ? dig(t) : '').replace(/[^\d/.]/g, ''), d = c.replace(/\D/g, '');
+    if (v === null) { if (d && t.replace(/[^\p{L}\p{N}]/gu, '').length <= 5) N.push([value(d), c, i, i, .5]); } else N.push([v, t.replace(/,/g, ''), i, i, 0]);
+    if (i + 1 < tok.length && /^\d+$/.test(t) && /^\d+$/.test(tok[i + 1]) && t.length + tok[i + 1].length <= 4) N.push([+(t + tok[i + 1]), t + tok[i + 1], i, i + 1, .3]);
+  });
+  const a0 = value(amount); if (!a0) return null; let best = null; const z = tok.length - 1;
+  const offer = (cost, q, r, a, x, y) => { if (q >= 1 && r >= 1 && (!best || cost < best[0])) best = [cost, q, r, a, x, y]; };
+  N.forEach(([q, qs, i, i2, qc], n) => N.slice(n + 1).forEach(([r, rs, j, j2, rc]) => {
+    if (j <= i2 || r === null || q === null) return; let e; const near = .02 * i + .01 * (z - j2);
+    for (const [a, ac] of [[a0, 0], [a0 * 10, .9]]) {
+      const base = ac + near;
+      if (Math.abs(q * r - a) < .01) { offer(base + qc + rc, q, r, a, [i, i2], [j, j2]); continue; }
+      if (r && whole(a / r) && a / r < 5000 && (e = edits(show(Math.round(a / r)), qs)) <= Math.min(2, .5 * show(Math.round(a / r)).length + .4)) offer(base + e + rc, Math.round(a / r), r, a, [i, i2], [j, j2]);
+      if (q && !qc && whole(a / q) && (e = edits(show(Math.round(a / q)), rs)) <= Math.min(2, .5 * show(Math.round(a / q)).length + .4)) offer(base + e, q, Math.round(a / q), a, [i, i2], [j, j2]);
+    }
+    if (!qc && !rc && q >= 2 && r >= 5 && (e = edits(show(q * r), show(a0))) <= 2 && show(q * r).length >= 4) offer(1 + e + near, q, r, q * r, [i, i2], [j, j2]);
+  }));
+  return best && best[0] < 3.2 ? best : null;
+}
+function guess(tok, a) { // a row whose sum does not work out is still shown, as it was read
+  const v = tok.map(value), n = v.map((x, i) => i).filter(i => v[i] !== null), q = n.length > 1 && v[n[0]] <= 30 && n[0] === 0 ? n[1] : n[0], r = n[n.length - 1];
+  return [99, q === undefined ? null : v[q], r !== undefined && r > q ? v[r] : null, a, q === undefined ? [-1, -1] : [q, q], r !== undefined && r > q ? [r, r] : [-1, -2]];
+}
+function handbill(R) {
+  const P = [], open_ = [], words_ = r => r.map(g => g.text).join(' ').replace(/(\p{L}{2,})(\d{2,})(?=\s|$)/gu, '$1 $2').split(/\s+/).filter(Boolean);
+  R.forEach((r, k) => {
+    if (r.length < 2) return; const end = r[r.length - 1].text, last = value(end) !== null, t = words_(r), am = last ? end : t[t.length - 1], tok = last ? words_(r.slice(0, -1)) : t.slice(0, -1);
+    const s = value(am) && tok.length >= 2 ? solve(tok, am) : null; if (s) P.push([k, tok, s]); else if (value(am) >= 100 && tok.length >= 2) open_.push([k, tok, guess(tok, value(am))]);
+  });
+  if (P.length < 2) return null;
+  const first = P[0][0]; let end = P[P.length - 1][0];
+  const cand = R.slice(first, end + 1).filter(r => r.length >= 2 && value(r[r.length - 1].text) >= 100 && words_(r).length >= 3).length;
+  if (P.length < .6 * cand) return null;
+  P.push(...open_.filter(o => o[0] > first && o[0] < end)); P.sort((a, b) => a[0] - b[0]);
+  let fixed = 0; const loose = P.filter(p => p[2][0] === 99).length, body = P.map(([, tok, [c, q, rt, a, x, y]], n) => {
+    let sz = '', un = ''; const it = []; if (c >= .85 && c < 99) fixed++;
+    tok.forEach((w, i) => {
+      if (i <= x[1] || (y[0] <= i && i <= y[1])) return;
+      const z = !sz && !it.length ? size(w) : null, bare = w.replace(/[^\p{L}\p{N}]/gu, ''), u = UNIT[bare.toLowerCase()];
+      if (z) sz = z; else if (u && !un && i === x[1] + 1) un = u; else if (!(i === x[1] + 1 && bare.length <= 1)) it.push(w);
+    });
+    return [String(n + 1), q === null ? '' : show(q), un, sz, it.join(' '), rt === null ? '' : show(rt), show(a)];
+  });
+  const S = body.reduce((a, r) => a + +r[6], 0), Q = body.reduce((a, r) => a + +r[1], 0); let total = null, other = false;
+  for (let k = end + 1, stop = Math.min(R.length, end + 5); k < stop; k++) for (const g of R[k]) { const v = value(g.text); if (v && edits(show(v), show(S)) <= (show(S).length < 6 ? 1 : 2)) { total = S; end = Math.max(end, k); } else if (v && Math.abs(v - Q) < .01) end = Math.max(end, k); else if (v && total === null && v > Math.max(...body.map(r => +r[6]))) other = true; }
+  const H = ['No', 'Qty', 'Unit', 'Size', 'Item', 'Rate', 'Amount'], use = H.map((_, j) => j).filter(j => body.some(r => r[j])), T = [use.map(j => H[j]), ...body.map(r => use.map(j => r[j]))], f = use.map(() => ''); f[0] = 'Total'; f[T[0].indexOf('Qty')] = show(Q); f[f.length - 1] = show(S); T.push(f);
+  return { rows: T, first, last: end, total, sum: S, pieces: Q, fixed, loose, other };
+}
+
 async function scan(im, model) {
   const t0 = performance.now(), turned = b => b.h > 1.6 * b.w, long = B => { const L = B.filter(b => b.w > 2.5 * b.h); return L.length ? L : B; };
   let q = 0, B = await detect(im);
@@ -465,17 +564,29 @@ async function scan(im, model) {
   if (dn > up * 1.08) { im = turn(im, 2); q = (q + 2) % 4; B = await detect(im); }
   let t = med(B.filter(b => b.w > 3 * b.h).map(b => b.t));
   if (Math.abs(t) > .0105) { im = level(im, t); B = await detect(im); t = med(B.filter(b => b.w > 3 * b.h).map(b => b.t)); }
-  const slope = slopes(B, im.w, im.h), S = [], unsure = [];
+  let slope, S, unsure, lost, ignored = 0;
+  for (let again = 0; again < 2; again++) {
+  slope = slopes(B, im.w, im.h); S = []; unsure = []; lost = 0;
   B.sort((a, b) => a.cy - b.cy);
-  let lost = 0;
   for (let i = 0; i < B.length; i++) {
     const b = B[i], r = await read(im, b, model, false);
     if (!(r.text && r.conf > .3) && b.w > 5 * b.h) lost++;
-    if (r.text && r.conf > .3) { const x = b.cx, y = b.cy - slope((b.cx + im.w / 2) / 2, b.cy) * (b.cx - im.w / 2); S.push({ x0: x - b.w / 2, x1: x + b.w / 2, cy: y, h: b.h, text: tidy(r.text), conf: r.conf }); unsure.push(...r.unsure); }
+    if (r.text && r.conf > .3) { const x = b.cx, y = b.cy - slope((b.cx + im.w / 2) / 2, b.cy) * (b.cx - im.w / 2); S.push({ x0: x - b.w / 2, x1: x + b.w / 2, cy: y, h: b.h, text: tidy(r.text), conf: r.conf, b, un: r.unsure }); }
     say('reading', { done: i + 1, all: B.length });
   }
-  const blocks = S.length ? layout(S) : [], L = S.length ? rows(S).map(r => r.map(g => g.text).join('  ')) : [];
-  return { blocks, text: L.join('\n'), bill: bill(blocks, L), unsure: [...new Set(unsure)], turned: q, lines: S.length, lost, ms: performance.now() - t0 };
+  const D = decor(S); S = S.filter((_, j) => !D.has(j));
+  if (again || !D.size) break;
+  ignored = D.size; const a = lean(S); if (Math.abs(a) < .0175) break; // the pattern may have fooled the straightening
+  im = level(im, a); B = await detect(im);
+  }
+  S.forEach(g => unsure.push(...g.un));
+  let blocks = S.length ? layout(S) : []; const RR = S.length ? rows(S) : [], hb = blocks.some(b => b.type === 'table' && (b.rows.slice(0, 3).flat().join(' ').match(HEADS) || []).length >= 2) ? null : handbill(RR), L = S.length ? rows(S).map(r => r.map(g => g.text).join('  ')) : [];
+  if (hb) {
+    const q = RR.slice(hb.first, hb.last + 1).flat(), y0 = Math.min(...q.map(g => g.cy - g.h / 2)), y1 = Math.max(...q.map(g => g.cy + g.h / 2)), mid = b => b.y1 === undefined ? b.y + 1 : (b.y + b.y1) / 2;
+    const t = { type: 'table', rows: hb.rows, y: y0, y1, handbill: true, sumsOk: hb.total !== null, sum: hb.sum, fixed: hb.fixed, loose: hb.loose }; blocks = [...blocks.filter(b => mid(b) < y0), t, ...blocks.filter(b => mid(b) > y1)];
+  }
+  const F = bill(blocks, L); if (hb && F) { delete F.total; if (hb.total !== null) { F.total = hb.total; F.itemsOk = true; } else if (hb.other) F.itemsOk = false; if (F.items) F.items = F.items.filter(x => x.item || x.rate); }
+  return { blocks, text: L.join('\n'), bill: F, ignored, unsure: [...new Set(unsure)], turned: q, lines: S.length, lost, ms: performance.now() - t0 };
 }
 
 onmessage = async e => {

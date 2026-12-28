@@ -68,10 +68,48 @@ def rotate(im, deg):
 
 
 # ---------------------------------------------------------------- layout
+from handbill import handbill, show
+HEADS = re.compile(r'(?i)\b(qty|quantity|rate|price|amount|amt|particulars?|description|item|hsn|total)\b|मात्रा|दर|राशि|विवरण|मूल्य|रकम')
+
+
 class Seg:
     """one piece of text on the page"""
     def __init__(s, box, text, conf, words):
         s.box = box; P = box[3]; s.x0, s.x1 = float(P[:, 0].min()), float(P[:, 0].max()); s.y0, s.y1 = float(P[:, 1].min()), float(P[:, 1].max()); s.h = float(min(box[1])); s.cy = box[0][1]; s.text, s.conf, s.words = text, conf, words
+
+
+def decor(S):
+    """a brand name printed all over a cover or a background: the same word many times, spread over the picture both ways. returns the pieces to ignore"""
+    n = [re.sub(r'\W', '', g.text).lower() for g in S]; used = set(); out = set()
+    for i, t in enumerate(n):
+        if len(t) < 5 or i in used: continue
+        k = [j for j, u in enumerate(n) if j not in used and abs(len(u) - len(t)) < 4 and near_text(t, u)]; used.update(k)
+        if len(k) < 6: continue
+        w = med([S[j].x1 - S[j].x0 for j in k]); h = med([S[j].h for j in k]); spread = lambda v, d: 1 + sum(b - a > d for a, b in zip(sorted(v), sorted(v)[1:]))
+        if spread([(S[j].x0 + S[j].x1) / 2 for j in k], .3 * w) < 3 or spread([S[j].cy for j in k], .5 * h) < 3: continue      # a column of a table repeats a word too
+        H = cv2.convexHull(np.float32([p for j in k for p in S[j].box[3]])); out.update(k)
+        for j, g in enumerate(S):
+            if j not in out and cv2.pointPolygonTest(H, ((g.x0 + g.x1) / 2, g.cy), True) > -1.5 * w and (len(n[j]) < 3 or (len(n[j]) < 9 and cv2.pointPolygonTest(H, ((g.x0 + g.x1) / 2, g.cy), True) > -.3 * w and not n[j].isdigit())): out.add(j)
+    return out
+
+
+def near_text(a, b):
+    """same word, give or take a third of its letters"""
+    p = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        q = [i]
+        for j, y in enumerate(b, 1): q.append(min(p[j] + 1, q[-1] + 1, p[j - 1] + (x != y)))
+        p = q
+    return p[-1] <= .34 * max(len(a), len(b))
+
+
+def lean(S):
+    """tilt in degrees at which the pieces fall into the clearest rows"""
+    if len(S) < 6: return 0.
+    x = np.array([(g.x0 + g.x1) / 2 for g in S]); y = np.array([g.box[0][1] for g in S]); h = med([g.h for g in S]); a0 = med([g.box[2] for g in S if g.box[1][0] > 2.2 * g.box[1][1]], 0); best = (-1, 0)
+    for a in np.arange(-15, 15.1, .5):
+        t = np.radians(a); v = np.sort(y * np.cos(t) - x * np.sin(t)); d = np.abs(v[:, None] - v[None]); best = max(best, (float(np.exp(-(d / (.22 * h)) ** 2).sum() / len(v)) * np.exp(-((a - a0) / 6) ** 2), a))
+    return best[1]
 
 
 def group_rows(S):
@@ -347,13 +385,26 @@ class MiniPini:
         k = 3200 / max(im.shape[:2]); im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else im
         im, B, info = s.upright(im); S = []; _, C, Q, _ = cv2.QRCodeDetector().detectAndDecodeMulti(im); codes = [t for t in (C or ()) if t]
         Q = [q.reshape(-1, 1, 2).astype(np.float32) for q in (Q if Q is not None else ())]; inq = lambda x, y: any(cv2.pointPolygonTest(q, (float(x), float(y)), True) > -6 for q in Q); B = [b for b in B if not inq(*b[0])]
-        for b in B:
-            t, c, w = s.read(crop(im, b))
-            if t.strip() and c > .3: S.append(Seg(b, tidy(t), c, w))
+        for again in (0, 1):
+            S = []
+            for b in B:
+                t, c, w = s.read(crop(im, b))
+                if t.strip() and c > .3: S.append(Seg(b, tidy(t), c, w))
+            D = decor(S); S = [g for j, g in enumerate(S) if j not in D]
+            if again or not D: break
+            info['pattern_ignored'] = len(D); a = lean(S)                 # the pattern may have fooled the straightening
+            if abs(a) < 1: break
+            im = rotate(im, a); info['tilt_fixed'] = round(info.get('tilt_fixed', 0) + a, 1); B = s.det(im)
         G = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY); K = boxes_to_tick(G, med([g.h for g in S], 20) * .7) if S else []; K = [k for k in K if not inq(k[0] + k[2] / 2, k[1] + k[2] / 2)]
-        bl = blocks(S, K) if S else []; lines = ['  '.join(g.text for g in r) for r in group_rows(S)]
+        bl = blocks(S, K) if S else []; RR = group_rows(S); h = handbill(RR) if S and not any(b['type'] == 'table' and sum(len(HEADS.findall(' '.join(x))) for x in b['rows'][:3]) >= 2 for b in bl) else None
+        if h:                                                                # a handwritten bill whose sums work out
+            q = [g for r in RR[h['first']:h['last'] + 1] for g in r]; y0, y1 = min(g.y0 for g in q), max(g.y1 for g in q); in_ = lambda b: b['y'] > y0 - 5 and b.get('y1', b['y']) < y1 + 5
+            t = dict(type='table', rows=h['rows'], conf=[[1.] * len(r) for r in h['rows']], y=y0, sums_ok=h['total'] is not None, repaired=h['repaired']); up = [b for b in bl if not in_(b) and b['y'] < y0]; bl = up + [t] + [b for b in bl if not in_(b) and b['y'] >= y0]
+        lines = ['  '.join(g.text for g in r) for r in group_rows(S)]
+        F = fields(bl, lines)
+        if h: F['items'] = [x for x in F.get('items', []) if x.get('item') or x.get('rate')]; F.pop('total', None); h['total'] and F.update(total=h['sum'], pieces=float(h['rows'][-1][1]))
         unsure = [w[0] for g in S for w in g.words if w[3] < .45 and len(w[0]) > 1]
-        return dict(image=im, photo=info, segs=S, blocks=bl, lines=lines, codes=codes, unsure=unsure, fields=fields(bl, lines))
+        return dict(image=im, photo=info, segs=S, blocks=bl, lines=lines, codes=codes, unsure=unsure, fields=F)
 
 
 # ---------------------------------------------------------------- outputs
