@@ -288,3 +288,20 @@ Letters wrong in %, before round 3 / Mini Pini now / Max now: messy English 5.17
 - Max now reads by itself, but is not better than Mini Pini yet.
 - On 220 of its own training pictures per set the model still gets 1.3 to 3.8% of the letters wrong, close to the exams (English pages 2.6 on training, 2.9 on the exam). So it is not memorising; part of the rest is slips in the answers themselves (capitals, spaces, commas).
 - Three readers judging each other's texts (`src/jury.py`): Hindi pages 3.80 to 3.68, English pages 2.16 to 2.04, quick English 9.09 to 8.57, but dates and real photos got worse than the best single reader. Too little for three times the work; not used.
+
+### The page exams have wrong answers (found at step 8,000)
+The page lines were barely improving, so 36 random lines of each page exam were read by eye before looking at any answer. Letters that differ, in %:
+
+| | model against exam answers | eye against exam answers | model against eye |
+|---|---|---|---|
+| English pages, before round 3 | 5.73 | 4.90 | 1.72 |
+| English pages, Mini Pini step 8,000 | 5.73 | 4.90 | 1.61 |
+| English pages, Max step 8,000 | 5.52 | 4.90 | 1.39 |
+| Hindi pages, before round 3 | 3.40 | 3.29 | 3.98 |
+| Hindi pages, Mini Pini step 8,000 | 2.83 | 3.29 | 3.19 |
+| Hindi pages, Max step 8,000 | 2.61 | 3.29 | 3.41 |
+
+- The writers were given a text and often wrote something a little different (left words out, small letters for capitals, other spelling). The answers hold the given text. On English pages most of the counted errors are the exam's own. The goals of 1.1 and 1.7 cannot be reached on these answers.
+- In Hindi the model is closer to the answers than the eye reading was; that reading has its own mistakes, so it does not show how good the model really is.
+- Small sample (36 lines each, one reader). To do: read more lines, repair the exams, and repair the same kind of answers in the training pages.
+- English quick writing and bills from new suppliers are the real gaps.
