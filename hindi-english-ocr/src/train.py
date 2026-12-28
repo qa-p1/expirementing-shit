@@ -35,7 +35,7 @@ class Data(torch.utils.data.IterableDataset):
             for kk in set(q.k): by.setdefault(kk,[]).append((j,np.where(k==kk)[0]))
         ks=[k for k in by if s.mix.get(k,1)>0]; wt=[s.mix.get(k,1.) for k in ks]; fl={k:([j for j,_ in by[k]],[len(i) for _,i in by[k]],{j:i for j,i in by[k]}) for k in ks}; buf={}
         while not (isinstance(s.f,str) and time.time()-T>240):
-            k=r.choices(ks,wt)[0]; J,N,I=fl[k]; j=r.choices(J,N)[0]; i=int(I[j][r.randrange(len(I[j]))]); im=R[j].img(i); t=R[j].t[i]; im,t=join(r,R[j],i,im,t) if k in('wild_hi','hand_hi') and r.random()<.35 else recombine(r,R[j],i,im,t) if CUT.get(id(R[j])) and r.random()<.45 else (im,t); im=augh(r,im) if k in HANDS and r.random()<.8 else im; im=aug(r,im); w=im.shape[1]
+            k=r.choices(ks,wt)[0]; J,N,I=fl[k]; j=r.choices(J,N)[0]; i=int(I[j][r.randrange(len(I[j]))]); im=R[j].img(i); t=R[j].t[i]; im,t=join(r,R[j],i,im,t) if k in('wild_hi','hand_hi') and r.random()<.35 else recombine(r,R[j],i,im,t) if CUT.get(id(R[j])) and r.random()<.45 else (im,t); im=augh(r,im) if k in HANDS and im.shape[1]>=32 and r.random()<.75 else im; im=aug(r,im); w=im.shape[1]
             if w//4<len(t)+sum(a==b for a,b in zip(t,t[1:]))+1: im=cv2.resize(im,(int((len(t)*1.25+4)*4),48)); w=im.shape[1]
             if w>1600: continue
             b=(w+63)//64*64 if w<=512 else (w+127)//128*128; L=buf.setdefault(b,[]); L.append((im,t))
@@ -59,6 +59,12 @@ def join(r,R,i,im,t):
         o.append(q)
     return np.concatenate(o,1),' '.join(T)
 CUT={}; HANDS={'hand_en','gnhk','hand_hi','cam_en','bentham','notes_en','notes_u','wild_hi','wild_u'}
+def clean(q,C):
+    """the emptiest column near each word gap, or None where letters touch"""
+    d=np.clip(int(np.percentile(q[::3,::5],70))-q[1:-1].astype(np.int16),0,None); d[d<18]=0; d=d.sum(0).astype(np.float32); lim=.06*float(np.partition(d,int(.9*len(d))-1)[int(.9*len(d))-1])+1; v=cv2.blur(d[None],(3,1))[0]; o=[]
+    for c in C:
+        a,b=max(1,c-14),min(len(d)-1,c+15); m=np.where(v[a:b]<=lim)[0] if b-a>2 else []; o.append(a+int(m[np.argmin(np.abs(m+a-c))]) if len(m) else None)
+    return o
 def recombine(r,R,i,im,t):
     """new line from words of this line and its neighbours (mostly the same writer), so sentences cannot be learned by heart"""
     C=CUT[id(R)]; I=[]; T=[]; W=0; m=r.randint(2,5); med=float(np.median(im))
@@ -70,11 +76,11 @@ def recombine(r,R,i,im,t):
             continue
         q=im if j==i else R.img(j)
         if abs(float(np.median(q))-med)>35: continue
-        w=R.t[j].split(' '); e=[0]+c+[q.shape[1]]
+        w=R.t[j].split(' '); e=[0]+clean(q,c)+[q.shape[1]]
         if len(w)!=len(e)-1: 
             if not I: return im,t
             continue
-        a=r.randrange(len(w)); b=min(len(w),a+r.randint(1,4)); q=q[:,e[a]:e[b]]
+        ok=[x for x in range(len(e)) if e[x] is not None]; x=r.randrange(len(ok)-1); y=min(len(ok)-1,x+r.randint(1,4)); a,b=ok[x],ok[y]; q=q[:,e[a]:e[b]]
         if q.shape[1]<8: continue
         I.append(q); T.append(' '.join(w[a:b])); W+=q.shape[1]
     if not I: return im,t
@@ -90,20 +96,20 @@ def augh(r,im):
     """handwriting varies far more than print: slant, wobbling baseline and size, uneven letter width, pen thickness, low resolution, shadows, ruled lines, hidden bits"""
     h,w=im.shape; bg=int(np.percentile(im,75)); k=max(3,w//70)
     if r.random()<.75:
-        sh=r.gauss(0,.28); sh=max(-.75,min(.75,sh)); p=int(abs(sh)*h/2)+2; W=w+2*p; X,Y=np.meshgrid(np.arange(W,dtype=np.float32)-p,np.arange(h,dtype=np.float32)); mid=h/2
+        sh=r.gauss(0,.25); sh=max(-.7,min(.7,sh)); p=int(abs(sh)*h/2)+6; W=w+2*p; X,Y=np.meshgrid(np.arange(W,dtype=np.float32)-p,np.arange(h,dtype=np.float32)); mid=h/2
         X=X+(Y-mid)*sh+smooth(W,max(3,W//40),r.uniform(0,5))[None]
         Y=mid+(Y-mid)*(1+np.clip(smooth(W,k,r.uniform(0,.12)),-.3,.3))[None]*r.uniform(.95,1.12)+smooth(W,k,r.uniform(0,2.2))[None]+(np.arange(W)-W/2)[None]*r.gauss(0,1.5)/W
         if r.random()<.35: d=cv2.GaussianBlur(np.random.uniform(-1,1,(h,W)).astype(np.float32),(0,0),5)*r.uniform(5,18); e=cv2.GaussianBlur(np.random.uniform(-1,1,(h,W)).astype(np.float32),(0,0),5)*r.uniform(5,14); X=X+d; Y=Y+e
-        im=cv2.remap(im,X.astype(np.float32),Y.astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE); w=W
+        im=cv2.remap(im,X.astype(np.float32),Y.astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT if min(int(im[:,:2].min()),int(im[:,-2:].min()))<bg-30 else cv2.BORDER_REPLICATE,borderValue=bg); w=W
     if r.random()<.35:      # pen thickness
         n=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(3,3)); f=(cv2.erode if r.random()<.6 else cv2.dilate)(im,n); a=r.uniform(.3,1.); im=cv2.addWeighted(f,a,im,1-a,0)
     if r.random()<.2: q=r.uniform(.35,.75); im=cv2.resize(cv2.resize(im,(max(6,int(w*q)),max(16,int(h*q))),interpolation=cv2.INTER_AREA),(w,h),interpolation=cv2.INTER_LINEAR)
     if r.random()<.3: z=np.float32(im)+smooth(w,4,r.uniform(5,25))[None]+np.linspace(-1,1,h,dtype=np.float32)[:,None]*r.uniform(-15,15); im=np.clip(z,0,255).astype(np.uint8)
     if r.random()<.12:      # ruled paper
         im=im.copy(); y=r.randint(2,h-3); c=max(0,bg-r.randint(25,90)); s=r.uniform(-2,2); cv2.line(im,(0,int(y)),(w,int(y+s)),c,1,cv2.LINE_AA)
-    if r.random()<.35:      # small hidden bits: read from context and shape together
+    if r.random()<.25 and w>=110:      # small hidden bits, never at the ends: read from context and shape together
         im=im.copy()
-        for _ in range(r.randint(1,max(1,min(6,w//80)))): a,b=r.randint(4,14),r.randint(6,22); x,y=r.randint(0,max(0,w-a)),r.randint(0,h-b); im[y:y+b,x:x+a]=bg
+        for _ in range(r.randint(1,max(1,min(6,w//80)))): a,b=r.randint(4,14),r.randint(6,22); x,y=r.randint(28,w-28-a),r.randint(0,h-b); im[y:y+b,x:x+a]=bg
     return im
 def aug(r,im):
     h,w=im.shape
