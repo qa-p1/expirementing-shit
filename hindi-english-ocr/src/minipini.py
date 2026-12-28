@@ -235,7 +235,21 @@ def fix_numbers(T):
                         while len(h) > 2: g.insert(0, h[-2:]); h = h[:-2]
                         v = ('₹ ' if '₹' in v else '') + ','.join(([h] if h else []) + g + [u]) + '.' + b if a else v
                 r[c] = v
+    if T and len(T) > 3:                                    # row numbers: between 3 and 5 there can only be a 4
+        v = [int(r[0]) if re.fullmatch(r'[0-9]{1,3}', r[0].strip()) else None for r in T[1:]]
+        for k in range(1, len(v) - 1):
+            if v[k - 1] is not None and v[k + 1] == v[k - 1] + 2 and v[k] != v[k - 1] + 1 and len(T[k + 1][0].strip()) <= 2: v[k] = v[k - 1] + 1; T[k + 1][0] = str(v[k])
     return T
+
+
+def gstin_find(lines):
+    """GST number with look-alikes put right: its pattern fixes which places are digits and which are letters"""
+    D = dict(zip('OQDILSBZGA', '0001158264')); L = dict(zip('0158264', 'OISBZGA'))
+    for t in lines:
+        u = t.upper(); tag = 'GST' in u; u = re.sub(r'[^A-Z0-9]', '', u.split('GSTIN')[-1] if 'GSTIN' in u else u)
+        for i in range(len(u) - 14):
+            g = ''.join(D.get(c, c) if k in (0, 1, 7, 8, 9, 10) else L.get(c, c) if k in (2, 3, 4, 5, 6, 11) else 'Z' if k == 13 and c in '27' else c for k, c in enumerate(u[i:i + 15]))
+            if re.fullmatch(r'\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]', g) and sum(x != y for x, y in zip(g, u[i:i + 15])) <= (3 if tag else 0): return g
 
 
 def gstin_ok(g):
@@ -250,9 +264,8 @@ TOT = [('subtotal', r'sub\s*-?total|taxable|उप\s*योग'), ('cgst', r'c\s
 
 def fields(B, lines):
     """what a bill says, with its sums checked"""
-    F = {}; txt = '\n'.join(lines); m = re.search(r'\b(\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z])\b', txt.upper().replace(' ', ''))
-    m = m or re.search(r'(\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z])', re.sub(r'[^A-Z0-9\n]', '', txt.upper()))
-    if m: F['gstin'] = m.group(1); F['gstin_checksum_ok'] = gstin_ok(m.group(1))
+    F = {}; txt = '\n'.join(lines); g = gstin_find(lines)
+    if g: F['gstin'] = g; F['gstin_checksum_ok'] = gstin_ok(g)
     for k, p in (('date', r'(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})'), ('invoice_no', r'(?:invoice|bill|बिल)\s*(?:no|number|नं|संख्या|सं)?\s*\.?\s*[:#-]?\s*([A-Z0-9][A-Z0-9/-]*\d[A-Z0-9/-]*)'), ('phone', r'(?<!\d)((?:\+?91[ -]?)?[6-9]\d{4}[ -]?\d{5})(?!\d)'), ('name', r'(?:^|\n|  )\s*(?:name|customer|नाम|ग्राहक)\s*[:-]\s*(.+?)(?=  |\n|$)')):
         m = re.search(p, txt, re.I)
         if m: F[k] = m.group(1).strip()
@@ -388,8 +401,16 @@ def to_pdf(r):
 
 
 OUT = dict(txt=to_text, md=to_markdown, json=to_json, csv=to_csv, xlsx=to_xlsx, pdf=to_pdf)
+def near(*names):
+    """first of these files that exists next to this script or in the working folder"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    return next((p for n in names for p in (os.path.join(here, n), n) if os.path.exists(p)), names[0])
+
+
 if __name__ == '__main__':
-    import argparse; p = argparse.ArgumentParser(description='Mini Pini OCR'); p.add_argument('photo'); p.add_argument('--out', default='md', choices=OUT); p.add_argument('--model', default='exp/m1a_int8.onnx'); p.add_argument('--det', default='models/PP-OCRv6_tiny_det/inference.onnx'); p.add_argument('--words', default='exp/words.bin'); p.add_argument('--save')
-    a = p.parse_args(); x = OUT[a.out](MiniPini(a.model, a.det, a.words).scan(a.photo)); f = a.save or (os.path.splitext(a.photo)[0] + '.' + a.out if isinstance(x, bytes) else None)
-    if f: open(f, 'wb').write(x if isinstance(x, bytes) else x.encode()); print('saved', f)
-    else: print(x)
+    import argparse; p = argparse.ArgumentParser(description='Mini Pini OCR: reads Hindi and English from a photo'); p.add_argument('photo', nargs='+'); p.add_argument('--out', default='md', choices=OUT); p.add_argument('--model', default=near('reader.onnx', 'exp/m34_int8.onnx')); p.add_argument('--det', default=near('lines.onnx', 'models/PP-OCRv6_tiny_det/inference.onnx')); p.add_argument('--words', default=near('words.bin', 'exp/words.bin')); p.add_argument('--save', help='file to write (one photo only)')
+    a = p.parse_args(); M = MiniPini(a.model, a.det, a.words)
+    for photo in a.photo:
+        x = OUT[a.out](M.scan(photo)); f = a.save if a.save and len(a.photo) == 1 else (os.path.splitext(photo)[0] + '.' + a.out if isinstance(x, bytes) or len(a.photo) > 1 else None)
+        if f: open(f, 'wb').write(x if isinstance(x, bytes) else x.encode()); print('saved', f)
+        else: print(x)

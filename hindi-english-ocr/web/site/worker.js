@@ -268,6 +268,8 @@ function numbers(T) { // in number columns, look-alike letters become digits and
       r[c] = v;
     }
   }
+  const v = T.slice(1).map(r => /^\d{1,3}$/.test(r[0].trim()) ? +r[0] : null); // row numbers: between 3 and 5 there can only be a 4
+  for (let k = 1; k < v.length - 1; k++) if (v[k - 1] != null && v[k + 1] === v[k - 1] + 2 && v[k] !== v[k - 1] + 1 && T[k + 1][0].trim().length <= 2) { v[k] = v[k - 1] + 1; T[k + 1][0] = String(v[k]); }
   return T;
 }
 
@@ -343,9 +345,21 @@ function gstin(g) {
 const HEAD = { item: /item|description|particular|product|goods|विवरण|वस्तु|सामान|नाम/i, qty: /qty|quantity|मात्रा|नग/i, rate: /rate|price|दर|मूल्य|भाव/i, amount: /amount|total|राशि|रकम|कुल|योग/i };
 const TOT = [['subtotal', /sub\s*-?total|taxable|उप\s*योग/i], ['cgst', /c\s*gst/i], ['sgst', /s\s*gst/i], ['igst', /i\s*gst/i], ['discount', /discount|छूट/i], ['total', /grand\s*total|net\s*(amount|payable)|amount\s*(due|payable)|total|कुल\s*(राशि|योग)?|देय/i]];
 
+function findGstin(lines) { // look-alikes put right: the pattern fixes which places are digits and which are letters
+  const D = { O: '0', Q: '0', D: '0', I: '1', L: '1', S: '5', B: '8', Z: '2', G: '6', A: '4' }, L = { 0: 'O', 1: 'I', 5: 'S', 8: 'B', 2: 'Z', 6: 'G', 4: 'A' };
+  for (const t of lines) {
+    let u = t.toUpperCase(); const tag = u.includes('GST'); u = u.split('GSTIN').pop().replace(/[^A-Z0-9]/g, '');
+    for (let i = 0; i + 15 <= u.length; i++) {
+      const raw = u.slice(i, i + 15), g = [...raw].map((c, k) => [0, 1, 7, 8, 9, 10].includes(k) ? D[c] || c : (k > 1 && k < 7) || k === 11 ? L[c] || c : k === 13 && (c === '2' || c === '7') ? 'Z' : c).join('');
+      if (/^\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/.test(g) && [...g].filter((c, k) => c !== raw[k]).length <= (tag ? 3 : 0)) return g;
+    }
+  }
+  return null;
+}
+
 function bill(B, lines) {
-  const F = {}, txt = lines.join('\n'), G = /\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/, m = txt.toUpperCase().replace(/[^A-Z0-9\n]/g, '').match(G);
-  if (m) { F.gstin = m[0]; F.gstinOk = gstin(m[0]); }
+  const F = {}, txt = lines.join('\n'), m = findGstin(lines);
+  if (m) { F.gstin = m; F.gstinOk = gstin(m); }
   for (const [k, p] of [['date', /(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})/], ['number', /(?:invoice|bill|बिल)\s*(?:no|number|नं|संख्या|सं)?\s*\.?\s*[:#-]?\s*([A-Z0-9][A-Z0-9/-]*\d[A-Z0-9/-]*)/i], ['phone', /(?<!\d)((?:\+?91[ -]?)?[6-9]\d{4}[ -]?\d{5})(?!\d)/], ['name', /(?:^|\n| {2})\s*(?:name|customer|नाम|ग्राहक)\s*[:-]\s*(.+?)(?= {2}|\n|$)/i]]) { const q = txt.match(p); if (q) F[k] = q[1].trim(); }
   for (const b of B) {
     if (b.type !== 'table' || F.items) continue;

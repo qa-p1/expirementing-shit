@@ -15,3 +15,16 @@ init <All keys matched successfully>
 1100 loss 1.688 kd 1.236 1827 img/s 3.5min lr 1.1e-03
 1200 loss 1.882 kd 1.344 1406 img/s 3.7min lr 1.1e-03
 1300 loss 1.921 kd 1.349 1729 img/s 4.0min lr 1.1e-03
+1400 loss 1.625 kd 1.167 1221 img/s 4.3min lr 1.1e-03
+1500 loss 1.414 kd 1.019 2010 img/s 4.5min lr 1.1e-03
+1600 loss 1.865 kd 1.335 1457 img/s 4.8min lr 1.1e-03
+1700 loss 1.503 kd 1.091 1552 img/s 5.1min lr 1.1e-03
+1800 loss 1.987 kd 1.399 1741 img/s 5.3min lr 1.1e-03
+1900 loss 1.579 kd 1.111 1277 img/s 5.6min lr 1.1e-03
+2000 loss 1.334 kd 0.957 1753 img/s 5.9min lr 1.1e-03
+2100 loss 1.367 kd 0.973 1580 img/s 6.1min lr 1.1e-03
+2200 loss 1.497 kd 1.066 1583 img/s 6.4min lr 1.1e-03
+2300 loss 1.364 kd 0.964 1837 img/s 6.7min lr 1.1e-03
+2400 loss 1.699 kd 1.198 1274 img/s 6.9min lr 1.1e-03
+2500 loss 1.625 kd 1.181 1771 img/s 7.2min lr 1.1e-03
+EVAL 2500 {"hand_en_wild": [10.54, 31.4], "print_hi_word": [1.02, 96.9], "print_wild": [0.0, 100.0], "hand_hi_clean": [5.68, 75.3], "hand_hi_wild": [9.9, 66.7]}
