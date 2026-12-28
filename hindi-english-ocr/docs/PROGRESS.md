@@ -248,3 +248,29 @@ The owner allows 60 more units. The goals are set high on purpose: about 60% few
 - About 3,600 real phone photos of handwriting, nearly every one from another person (Hugging Face `arnaudstiegler/reddit_handwriting`), cut into lines (`src/redlines.py`). They have no answers; a big open vision model is being tested as a teacher (`src/teach.py`).
 - Looked at and not used: `printed-handwritten-ocr` (Vietnamese fonts and IAM lines that are in the exam), several copies of GNHK and IAM, synthetic sets.
 - `src/train.py --deep 6x336`: extra depth for the biggest model. It starts by adding exactly nothing (difference 0.0), 24.1 million weights, 48 MB as fp16.
+
+### Teachers tested on the same 580 exam pictures (letters wrong, %)
+| | Quick English | Messy English | Dates | Hindi pages | Pictures per second (L4) |
+|---|---|---|---|---|---|
+| Mini Pini (gentle run) | 7.86 | 4.06 | 9.81 | 5.40 | - |
+| Qwen3.5 9B | 7.92 | 6.02 | 8.37 | 24.5 | 8.6, as FP8 15 to 17 |
+| Qwen3.8 27B, 4 bit | 7.47 | 6.40 | 12.7 | 44.9 | 1.3 |
+| Qwen4 35B-A3B, 4 bit | 7.92 | 4.88 | 14.4 | 26.0 | 1.5 |
+
+- What counts is how good the answers are that the teacher is sure of. On the half of quick English where the 9B is sure (mean log probability above -0.1), it has 2.2% wrong letters where Mini Pini has 5.5%. Only those are used, only when they are not far from what our own reader sees, and numbers only when both agree (`src/redlabel.py`).
+- 55,332 lines from real photos asked, 33,418 kept, 16,852 of them differ from the small reader's own text.
+- A trap on the L4: this 9B keeps a state per picture; with its full-size weights only 7 to 9 pictures fit at a time. FP8 made it 2.3 times faster at the same quality.
+- Claude read 40 random lines of the quick English exam without seeing the answers: 2.7% wrong, Mini Pini 6.6%. So the goal of 3.1% is about Claude's level.
+
+### Hindi for round 3
+- ICDAR 2024 word pictures: 77,900 with answers from 3,189 pages, exam pages left out. Their answers leave out visible commas and full stops; 3,433 were put back where two readers saw the same mark (`src/hiwords24.py`). New exam `hx_word_hi` (1,487 words from the locked pages): 2.83% wrong.
+- 164,703 unlabelled words from the web (IIIT-INDIC-HW-WILD) and the contest's test pages: three of our readers vote, with a word list as judge; 134,681 kept (`src/hivote.py`, `src/hipick.py`).
+
+### Dates
+`DATES=1 src/bills.py`: 36,000 dates from real people's digits, with wide gaps, tiny raised zeros and straight strokes for slashes. A rule in both versions of the scanner (`fixdate`) tidies dates: 12.1% to 10.3% wrong on 500 real ones, nothing else changed on five other exams.
+
+### New exam from real photos (`hx_real`)
+81 lines from new people's photos, read by eye: big reader 7.21, small one 7.08. The bigger model is no better on new people: variety of writers is the limit, not size.
+
+### Long run (L4, 510 minutes)
+`colab/v3.sh`: Mini Pini and the deeper Max (24.1 million weights) learn in the same run; the smaller one also learns from the bigger one. Fast follows by itself (`colab/s5.sh`).

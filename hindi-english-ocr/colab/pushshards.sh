@@ -1,0 +1,2 @@
+# pushshards.sh SESSION TAG shard names.. : send some shards (and their word cuts)
+cd /home/user/ocr; S=$1;G=$2;shift 2;ST=/tmp/claude-0/s/202613888399/scratchpad/st_$G;rm -rf $ST;mkdir -p $ST/data/shards;for n in "$@";do for e in bin npz json cut.json;do [ -f data/shards/$n.$e ] && ln -f data/shards/$n.$e $ST/data/shards/;done;done;timeout 280 bash colab/push3.sh $S $G $ST 2>&1 | tail -2;rm -rf $ST
