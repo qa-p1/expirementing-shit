@@ -74,3 +74,16 @@ Without dictionary, letters wrong / items exactly right:
 - First try of round 3 made printed Hindi worse (1.2 to 2.2): word cuts left slivers of neighbouring letters at the edges, so the model learned to ignore strokes there and dropped first letters. Cuts are now made only at clean gaps.
 - Lone marks such as a danda, cropped 4 to 9 pixels wide, were stretched in training but not when reading. Very narrow crops now get blank paper around them everywhere (`pad()`), and `src/short.py` adds such samples. On 1,000 printed Hindi words, letters wrong / exact: round 2 of the big model 1.26 / 95.6 to 0.36 / 98.8, small model 1.54 / 94.8 to 0.80 / 97.3. The bill test did not change beyond noise.
 
+## Rounds 3 and 4, and the final small model
+Full size, no dictionary, no padding fix; letters wrong / exact:
+| | Messy Hindi | Neater Hindi | Printed Hindi | English handwriting |
+|---|---|---|---|---|
+| Round 3 | 7.0 / 74.8 | 3.7 / 82.6 | 0.6 / 97.7 | 8.3 / 39.4 |
+| Round 4 (19,600 new HierText lines, thousands of writers) | 6.5 / 76.1 | 3.6 / 83.4 | 0.3 / 98.9 | 8.4 / 38.4 |
+
+(Round 4 was scored with the padding fix, round 3 without; it only matters for printed Hindi.)
+- The average of both rounds' weights is the final big reader: with 8 bits and dictionary 5.9 / 3.4 / 0.3 / 8.0 against 6.0 / 3.3 / 0.3 / 8.4 for round 4 alone.
+- English stopped improving at about 8.4 although the new writers were very different. More rounds of this kind are not expected to help.
+- Small reader, 80 minutes, taught by round 4: messy Hindi 18.8 to 8.2, neater 5.0 to 4.7, printed 1.1 to 0.6, English 12.0 to 9.3.
+- GST numbers: letter O against digit 0 is settled by the fixed pattern of the number. Row numbers: between 3 and 5 there can only be a 4.
+
