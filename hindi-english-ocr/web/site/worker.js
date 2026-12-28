@@ -26,6 +26,7 @@ async function bytes(url, label) {
 
 async function session(name) {
   if (!store[name]) {
+    if (name !== 'det') for (const k of Object.keys(store)) if (k !== 'det') { await store[k].release?.(); delete store[k]; } // one reader in memory at a time: phones have little
     const b = await bytes(name + '.onnx', name === 'det' ? 'line finder' : 'reader');
     store[name] = await ort.InferenceSession.create(b, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
   }

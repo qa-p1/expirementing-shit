@@ -31,6 +31,7 @@ Against Claude, which read the same 60 English lines and 60 neat Hindi words bli
 24 computer-made bills: 95.7% (Fast) and 95.4% (Mini Pini) of table cells exactly right and in place; every total, date, shop name, bill number, phone and GST number right.
 
 ### Read these numbers with care
+- **Real shop bills in quick handwriting do not work well yet.** The first one tried came out with broken quantities, sizes, two wrong amounts and unreadable item names. The English test is mostly full sentences; only 28 of its 1,000 lines are plain numbers. Of the handwritten numbers with 3 or more digits in it, only 53 of 84 are read exactly.
 - 60 items is a small sample: the Hindi result against Claude means "about level", not "better".
 - Messy-Hindi labels were typed by Claude, so no comparison with Claude is possible there.
 - The rounds and the final blend were chosen with these same tests, which flatters the results slightly.

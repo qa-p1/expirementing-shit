@@ -87,3 +87,12 @@ Full size, no dictionary, no padding fix; letters wrong / exact:
 - Small reader, 80 minutes, taught by round 4: messy Hindi 18.8 to 8.2, neater 5.0 to 4.7, printed 1.1 to 0.6, English 12.0 to 9.3.
 - GST numbers: letter O against digit 0 is settled by the fixed pattern of the number. Row numbers: between 3 and 5 there can only be a 4.
 
+## First real bill: why the low error rate did not show
+A quickly handwritten garment bill on ruled paper (not stored here).
+- The exam did not match the job. English test: 1,000 lines, 28 plain numbers, 3 ending in a double zero.
+- The warning was there and was missed: 15.2% of letters wrong on lines with 3+ digits against 7.0% on lines without digits; 53 of 84 longer numbers read exactly.
+- Training had about 40 handwritten GNHK lines ending in 00 and 30 like `28/34`. Shop shorthand (a wave for 00, a slanted 1, sizes as `28/34`, a scribbled Pc) was nearly absent.
+- Shrinking is not the cause: the full-size reader makes the same mistakes.
+- Line finding was fine. Table building was not: row number, quantity and unit ended up in one column, and size, item and rate in another.
+- The scanner also read the printed, partly upside-down pattern on the pad's cover, and did not use the sums to correct amounts (80 x 310 = 24,800, not 2,480).
+
