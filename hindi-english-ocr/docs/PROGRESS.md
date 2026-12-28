@@ -96,3 +96,9 @@ A quickly handwritten garment bill on ruled paper (not stored here).
 - Line finding was fine. Table building was not: row number, quantity and unit ended up in one column, and size, item and rate in another.
 - The scanner also read the printed, partly upside-down pattern on the pad's cover, and did not use the sums to correct amounts (80 x 310 = 24,800, not 2,480).
 
+## Lost lines on a neat Hindi page
+A user's phone dropped 2 of 23 lines (10.2% of letters wrong; 1.0% on the lines it kept). Tight lines were glued into one tall block, which the reader could not read and the scanner then dropped silently.
+- Blocks taller than one line are now split (`Detector.split` in `src/ocr.py`, `split` in `web/site/worker.js`); the app says when a line could not be read.
+- `src/stress.py`: 36 blurred, tilted, darkened and compressed variations of the page. Phone version: 3 had lost lines or 5 to 10% wrong before, none after; worst case 9.5% to 2.9%.
+- Other pages (40 English, 40 Hindi) and the bill tests did not change.
+

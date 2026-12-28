@@ -112,7 +112,7 @@ function draw(r) {
   }
   if (!r.blocks.length) out.append(el('p', '', 'No text found. Try a closer, sharper photo with more light.'));
   $('copyT').disabled = !out.querySelector('table'); $('saveC').disabled = $('copyT').disabled;
-  $('info').textContent = r.lines ? `${r.reader ? NAME[r.reader] + ': ' : ''}${r.lines} pieces of text read in ${(r.ms / 1000).toFixed(1)} seconds${r.sample ? ' on one computer processor core' : ''}.` : '';
+  $('info').textContent = r.lines ? `${r.reader ? NAME[r.reader] + ': ' : ''}${r.lines} pieces of text read in ${(r.ms / 1000).toFixed(1)} seconds${r.sample ? ' on one computer processor core' : ''}.${r.lost ? ` ${r.lost} ${r.lost === 1 ? 'line' : 'lines'} could not be read and ${r.lost === 1 ? 'is' : 'are'} missing above.` : ''}` : '';
 }
 const grid = () => [...$('out').querySelectorAll('table')].map(t => [...t.rows].map(r => [...r.cells].map(c => c.textContent.trim())));
 const plain = () => [...$('out').children].map(e => e.querySelector('table') ? [...e.querySelectorAll('tr')].map(r => [...r.cells].map(c => c.textContent.trim()).join('\t')).join('\n') : e.classList.contains('pair') ? [...e.children].map(c => c.textContent).join('\t') : e.textContent).join('\n');

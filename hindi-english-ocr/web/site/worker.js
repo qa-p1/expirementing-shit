@@ -92,6 +92,42 @@ function level(im, t) { // turn the whole page by a small angle, white around it
   return { w: W, h: H, d: o };
 }
 
+const flat = r => { let { w, h, t } = r; if (w < h) { [w, h] = [h, w]; t += Math.PI / 2; } while (t > Math.PI / 4) { t -= Math.PI / 2; [w, h] = [h, w]; } while (t < -Math.PI / 4) { t += Math.PI / 2; [w, h] = [h, w]; } return { cx: r.cx, cy: r.cy, w, h, t }; };
+
+function split(p, W, px, r, H, deep = 0) { // a blob taller than one line is several lines that touch: be stricter until they come apart, else cut between them
+  let x0 = 1e9, x1 = 0, y0 = 1e9, y1 = 0;
+  for (const i of px) { const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const w = x1 - x0 + 3, h = y1 - y0 + 3, z = new Float32Array(w * h), c = Math.cos(r.t), s = Math.sin(r.t), st = new Int32Array(w * h);
+  for (const i of px) z[(((i / W) | 0) - y0 + 1) * w + i % W - x0 + 1] = p[i];
+  let half = null;
+  for (const thr of [.35, .5, .6, .7, .8, .88, .93, .96]) {
+    const seen = new Uint8Array(w * h), S = [];
+    for (let i0 = 0; i0 < w * h; i0++) {
+      if (seen[i0] || z[i0] <= thr) continue;
+      let top = 0, sum = 0, n = 0; const e = [], own = []; st[top++] = i0; seen[i0] = 1;
+      while (top) { const a = st[--top]; let rim = false; sum += z[a]; n++; own.push((((a / w) | 0) + y0 - 1) * W + a % w + x0 - 1); for (const d of [-w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1]) { const q = a + d; if (z[q] > thr) { if (!seen[q]) { seen[q] = 1; st[top++] = q; } } else rim = true; } if (rim) e.push([a % w + x0 - 1, ((a / w) | 0) + y0 - 1]); }
+      if (e.length < 3) continue;
+      let g = minRect(e); if (!g || Math.min(g.w, g.h) < 3) continue; g = flat(g);
+      if (g.w * g.h > .25 * H * H) { g.px = own; S.push(g); }
+    }
+    const M = S.filter(g => g.w > 1.5 * H); // a tall narrow thing (stamp, watermark, bracket) may tie lines together: it does not count
+    if (S.length < 2 || !M.length || M.reduce((a, g) => a + g.w, 0) < .55 * r.w) continue;
+    const V = M.map(g => [g.cy * c - g.cx * s, g.cx * c + g.cy * s, g.w / 2]), top = Math.max(...M.map(g => g.h)), stacked = V.some(f => V.some(g => Math.abs(f[0] - g[0]) > .6 * H && Math.min(f[1] + f[2], g[1] + g[2]) - Math.max(f[1] - f[2], g[1] - g[2]) > .3 * Math.min(f[2], g[2])));
+    const line = g => ({ cx: g.cx, cy: g.cy, t: g.t, w: g.w + .3 * H, h: Math.max(g.h, H) });
+    if (top < 1.45 * H && (stacked || top < .55 * r.h)) return S.filter(g => g.w > 1.5 * H || g.h < 1.45 * H).map(line);
+    if (stacked && top >= 1.45 * H && !half && deep < 3) half = () => S.filter(g => g.w > 1.5 * H || g.h < 1.45 * H).flatMap(g => g.h >= 1.45 * H ? split(p, W, g.px, g, H, deep + 1) : [line(g)]);
+  }
+  if (half) return half();
+  const n = Math.round(r.h / H), hb = Math.max(4, Math.floor(r.h));
+  if (n < 2) return [r];
+  const f0 = new Float32Array(hb + 1), e = [0]; for (const i of px) { const v = Math.round(((i / W | 0) - r.cy) * c - (i % W - r.cx) * s + r.h / 2); if (v >= 0 && v <= hb) f0[v] += p[i] / r.w; }
+  const f = f0.map((_, i) => ((f0[i - 1] || 0) + f0[i] + (f0[i + 1] || 0)) / 3), peak = (a, b) => { let m = 0; for (let i = a; i < b; i++) m = Math.max(m, f[i]); return m; };
+  for (let k = 1; k < n; k++) { const m = k * hb / n, lo = Math.floor(Math.max(e[e.length - 1] + .4 * H, m - .35 * hb / n)), hi = Math.floor(m + .35 * hb / n) + 1; let b = hi > lo ? lo : Math.floor(m); for (let i = lo; i < hi; i++) if (f[i] < f[b]) b = i; e.push(b); }
+  e.push(hb);
+  for (let k = 1; k < n; k++) if (f[e[k]] > (r.w > 7 * r.h ? .92 : .72) * Math.min(peak(e[k - 1], e[k] + 1), peak(e[k], e[k + 1]))) return [r]; // no gap inside: one line of big letters
+  return e.slice(1).map((y, k) => { const v = (y + e[k]) / 2 - hb / 2; return { cx: r.cx - v * s, cy: r.cy + v * c, w: r.w, h: Math.max(4, y - e[k]), t: r.t }; });
+}
+
 async function detect(im, side = 1280) {
   const m = Math.max(im.w, im.h), k = Math.min(m < 900 ? 1.6 : 1, side / m), w = Math.max(32, Math.round(im.w * k / 32) * 32), h = Math.max(32, Math.round(im.h * k / 32) * 32);
   const x = new Float32Array(3 * w * h), mean = [.485, .456, .406], sd = [.229, .224, .225], n = Math.max(1, Math.round(im.w / w)), d = im.d;
@@ -107,11 +143,11 @@ async function detect(im, side = 1280) {
   const s = await session('det'), R = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', x, [1, 3, h, w]) }), p = R[s.outputNames[0]].data, seen = new Uint8Array(w * h), st = new Int32Array(w * h), found = [], out = [], sx = im.w / w, sy = im.h / h;
   for (let i0 = 0; i0 < w * h; i0++) {
     if (seen[i0] || p[i0] <= .2) continue;
-    let top = 0, sum = 0, cnt = 0; const edge = [];
+    let top = 0, sum = 0, cnt = 0; const edge = [], px = [];
     st[top++] = i0; seen[i0] = 1;
     while (top) {
       const c = st[--top], X = c % w, Y = (c / w) | 0; let rim = X === 0 || Y === 0 || X === w - 1 || Y === h - 1;
-      sum += p[c]; cnt++;
+      sum += p[c]; cnt++; px.push(c);
       for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) {
         const a = X + u, b = Y + v;
         if (a < 0 || b < 0 || a >= w || b >= h) continue;
@@ -123,11 +159,13 @@ async function detect(im, side = 1280) {
     if (edge.length < 3 || sum / cnt < .4) continue;
     const r = minRect(edge);
     if (!r || Math.min(r.w, r.h) < 3) continue;
-    found.push({ r, h: hull(edge) });
+    found.push({ r, h: hull(edge), px });
   }
-  const flat = t => { while (t > Math.PI / 4) t -= Math.PI / 2; while (t < -Math.PI / 4) t += Math.PI / 2; return t; }, tilt = med(found.filter(f => Math.max(f.r.w, f.r.h) > 3 * Math.min(f.r.w, f.r.h)).map(f => flat(f.r.t)));
-  for (let { r, h: H } of found) {
-    if (Math.max(r.w, r.h) < 2.5 * Math.min(r.w, r.h)) r = rectAt(H, tilt);
+  const tilt = med(found.map(f => flat(f.r)).filter(r => r.w > 3 * r.h).map(r => r.t)), boxes = [];
+  for (const { r, h: H, px } of found) boxes.push({ r: flat(Math.max(r.w, r.h) < 2.5 * Math.min(r.w, r.h) ? rectAt(H, tilt) : r), px });
+  const long = boxes.map(b => b.r).filter(r => r.w > 4 * r.h).map(r => r.h), LH = long.length > 3 ? med(long) : 0, rects = [];
+  for (const { r, px } of boxes) if (LH && r.h > 1.55 * LH && r.w > 1.5 * LH) rects.push(...split(p, w, px, r, LH)); else rects.push(r);
+  for (const r of rects) {
     const g = 1.5 * r.w * r.h / (2 * (r.w + r.h)); let a = r.w + 2 * g, b = r.h + 2 * g, t = r.t;
     if (a < b) { [a, b] = [b, a]; t += Math.PI / 2; }
     while (t > Math.PI / 4) { t -= Math.PI / 2; [a, b] = [b, a]; }
@@ -274,7 +312,7 @@ function numbers(T) { // in number columns, look-alike letters become digits and
   return T;
 }
 
-function split(S, depth = 0) { // newspaper columns: groups of pieces in reading order
+function newsCols(S, depth = 0) { // newspaper columns: groups of pieces in reading order
   const R = rows(S);
   if (depth > 3 || R.length < 6) return [S];
   const a = Math.min(...S.map(g => g.x0)), b = Math.max(...S.map(g => g.x1)), h = med(S.map(g => g.h)); let best = null;
@@ -286,7 +324,7 @@ function split(S, depth = 0) { // newspaper columns: groups of pieces in reading
   }
   if (!best || best.run.length < 5) return [S];
   const top = R.slice(0, R.indexOf(best.run[0])).flat(), bot = R.slice(R.indexOf(best.run[best.run.length - 1]) + 1).flat();
-  return [...(top.length ? [top] : []), ...split(best.l, depth + 1), ...split(best.q, depth + 1), ...(bot.length ? split(bot, depth + 1) : [])];
+  return [...(top.length ? [top] : []), ...newsCols(best.l, depth + 1), ...newsCols(best.q, depth + 1), ...(bot.length ? newsCols(bot, depth + 1) : [])];
 }
 
 function joinHeads(G, C) { // a heading that sits beside its numbers, not above them, still belongs to them
@@ -298,11 +336,20 @@ function joinHeads(G, C) { // a heading that sits beside its numbers, not above 
   }
 }
 
+function titled(i, b, R, x0, x1, H) { // first line, short and centred over full lines: a title
+  const l = b.x - x0, r = x1 - b.x1, n = R[1];
+  return i === 0 && R.length > 2 && b.text.length < 60 && l > .04 * (x1 - x0) && r > .04 * (x1 - x0) && Math.min(l, r) > .5 * Math.max(l, r) && n.length === 1 && n[0].x1 > b.x1 + .5 * H;
+}
+function glue(a, b) { // a word broken over two lines
+  if (/[a-z]-$/.test(a)) return a.slice(0, -1) + b;
+  const m = a.match(/([\u0900-\u097f]+)-$/), q = b.match(/^[\u0900-\u097f]+/);
+  return m && q && words.has(m[1] + q[0]) ? a.slice(0, -1) + b : a + ' ' + b;
+}
 const BUL = /^\s*([-•*–·●▪]|\(?[0-9०-९]{1,2}[.)]|\(?[a-zA-Zक-ह][.)])\s+(?=\S)/;
 
 function layout(S) {
   const H = med(S.map(g => g.h)), out = [];
-  for (const grp of split(S)) {
+  for (const grp of newsCols(S)) {
     const R = rows(grp), T = new Map(tables(R).map(t => [t[0], t])), x0 = Math.min(...grp.map(g => g.x0)), x1 = Math.max(...grp.map(g => g.x1));
     for (let i = 0; i < R.length;) {
       if (T.has(i)) {
@@ -319,11 +366,11 @@ function layout(S) {
       const r = R[i++], h = Math.max(...r.map(g => g.h)), parts = r.map(g => g.text), text = parts.join('  '), y = Math.min(...r.map(g => g.cy - g.h / 2)), y1 = Math.max(...r.map(g => g.cy + g.h / 2)), b = { text, parts, h, y, y1, x: r[0].x0, x1: r[r.length - 1].x1 };
       if (r.length > 1 && r[1].x0 - r[0].x1 > 1.5 * H) b.type = 'pair';
       else if (BUL.test(text)) b.type = 'list';
-      else if (h > 1.35 * H && text.length < 70) { b.type = 'heading'; b.level = h > 1.8 * H ? 1 : 2; }
+      else if ((h > 1.35 * H && text.length < 70 && b.x1 - b.x < .8 * (x1 - x0)) || titled(i - 1, b, R, x0, x1, H)) { b.type = 'heading'; b.level = h > 1.8 * H ? 1 : 2; }
       else {
         const p = out[out.length - 1];
-        if (p && (p.type === 'paragraph' || p.type === 'list') && y - p.y1 < .9 * H && y > p.y && Math.abs(h - p.h) < .35 * H && p.x1 > x1 - .18 * (x1 - x0) && (p.type === 'paragraph' || b.x > p.x + .3 * H)) {
-          p.text = /[a-z]-$/.test(p.text) ? p.text.slice(0, -1) + text : p.text + ' ' + text; p.y1 = y1; p.x1 = b.x1; continue;
+        if (p && (p.type === 'paragraph' || p.type === 'list') && y - p.y1 < 1.1 * H && y1 > p.y1 && Math.abs(h - p.h) < .7 * H && p.x1 > x1 - .18 * (x1 - x0) && (p.type === 'paragraph' || b.x > p.x + .3 * H)) {
+          p.text = glue(p.text, text); p.y1 = y1; p.x1 = b.x1; continue;
         }
         b.type = 'paragraph';
       }
@@ -420,13 +467,15 @@ async function scan(im, model) {
   if (Math.abs(t) > .0105) { im = level(im, t); B = await detect(im); t = med(B.filter(b => b.w > 3 * b.h).map(b => b.t)); }
   const slope = slopes(B, im.w, im.h), S = [], unsure = [];
   B.sort((a, b) => a.cy - b.cy);
+  let lost = 0;
   for (let i = 0; i < B.length; i++) {
     const b = B[i], r = await read(im, b, model, false);
+    if (!(r.text && r.conf > .3) && b.w > 5 * b.h) lost++;
     if (r.text && r.conf > .3) { const x = b.cx, y = b.cy - slope((b.cx + im.w / 2) / 2, b.cy) * (b.cx - im.w / 2); S.push({ x0: x - b.w / 2, x1: x + b.w / 2, cy: y, h: b.h, text: tidy(r.text), conf: r.conf }); unsure.push(...r.unsure); }
     say('reading', { done: i + 1, all: B.length });
   }
   const blocks = S.length ? layout(S) : [], L = S.length ? rows(S).map(r => r.map(g => g.text).join('  ')) : [];
-  return { blocks, text: L.join('\n'), bill: bill(blocks, L), unsure: [...new Set(unsure)], turned: q, lines: S.length, ms: performance.now() - t0 };
+  return { blocks, text: L.join('\n'), bill: bill(blocks, L), unsure: [...new Set(unsure)], turned: q, lines: S.length, lost, ms: performance.now() - t0 };
 }
 
 onmessage = async e => {

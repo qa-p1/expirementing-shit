@@ -161,6 +161,22 @@ def split_columns(S, depth=0):
     return [x for x in ([top] if top else []) + split_columns(l, depth + 1) + split_columns(q, depth + 1) + (split_columns(bot, depth + 1) if bot else []) if x]
 
 
+def titled(i, b, R, x0, x1, H):
+    """first line, short and centred over full lines: a title"""
+    l, r = b['x'] - x0, x1 - b['x1']
+    return i == 0 and len(R) > 2 and len(b['text']) < 60 and min(l, r) > .04 * (x1 - x0) and min(l, r) > .5 * max(l, r) and len(R[1]) == 1 and R[1][0].x1 > b['x1'] + .5 * H
+
+
+KNOWN = set()          # words of the dictionary, filled when the scanner starts
+
+
+def glue(a, b):
+    """a word broken over two lines"""
+    if re.search(r'[a-z]-$', a): return a[:-1] + b
+    m, q = re.search(r'([\u0900-\u097f]+)-$', a), re.match(r'[\u0900-\u097f]+', b)
+    return a[:-1] + b if m and q and m.group(1) + q.group() in KNOWN else a + ' ' + b
+
+
 BUL = re.compile(r'^\s*([-•*–·●▪]|\(?[0-9०-९]{1,2}[.)]|\(?[a-zA-Zक-ह][.)])\s+(?=\S)')
 
 
@@ -191,11 +207,11 @@ def blocks(S, ticks=()):
             if k: b.update(type='checkbox', ticked=k[0][3], text=re.sub(r'^\s*[\[\(]?[□☐☑Xx0OD\]\)|/VvLl]{1,2}[\]\)]?\s+(?=\S{2})', '', t))
             elif len(r) >= 2 and r[1].x0 - r[0].x1 > 1.5 * H: b.update(type='pair', parts=[g.text for g in r])
             elif BUL.match(t): b.update(type='list')
-            elif h > 1.35 * H and len(t) < 70: b.update(type='heading', level=1 if h > 1.8 * H else 2)
+            elif h > 1.35 * H and len(t) < 70 and b['x1'] - b['x'] < .8 * (x1 - x0) or titled(i - 1, b, R, x0, x1, H): b.update(type='heading', level=1 if h > 1.8 * H else 2)
             else:
                 p = out[-1] if out else None
-                if p and p['type'] in ('paragraph', 'list') and b['y'] - p['y1'] < .9 * H and abs(h - p['h']) < .35 * H and p['x1'] > x1 - .18 * (x1 - x0) and (p['type'] == 'paragraph' or b['x'] > p['x'] + .3 * H):
-                    p['text'] = p['text'][:-1] + t if re.search(r'[a-z]-$', p['text']) else p['text'] + ' ' + t; p.update(y1=b['y1'], x1=b['x1'], conf=min(p['conf'], b['conf'])); continue
+                if p and p['type'] in ('paragraph', 'list') and b['y'] - p['y1'] < 1.1 * H and b['y1'] > p['y1'] and abs(h - p['h']) < .7 * H and p['x1'] > x1 - .18 * (x1 - x0) and (p['type'] == 'paragraph' or b['x'] > p['x'] + .3 * H):
+                    p['text'] = glue(p['text'], t); p.update(y1=b['y1'], x1=b['x1'], conf=min(p['conf'], b['conf'])); continue
                 b.update(type='paragraph')
             out.append(b)
     return out
@@ -305,6 +321,7 @@ def fields(B, lines):
 class MiniPini:
     def __init__(s, reader, det='models/PP-OCRv6_tiny_det/inference.onnx', words='exp/words.bin', side=1280, threads=2):
         s.read = reader if callable(reader) else Reader(reader, words if words and os.path.exists(words) else None, threads); s.det = Detector(det, side=side)
+        if getattr(s.read, 'lex', None): KNOWN.update(s.read.lex.d)
 
     def upright(s, im):
         """fix perspective, quarter turns, upside-down pages and tilt"""
