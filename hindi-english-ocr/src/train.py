@@ -87,7 +87,7 @@ def join(r,R,i,im,t):
         if n: a,b=I[n-1][:,-3:].astype(np.float32),q[:,:3].astype(np.float32); g=r.randint(5,22); f=np.linspace(0,1,g)[None]; o.append(np.clip(np.percentile(a,70)*(1-f)+np.percentile(b,70)*f+np.random.normal(0,2,(48,g)),0,255).astype(np.uint8))
         o.append(q)
     return np.concatenate(o,1),' '.join(T)
-CUT={}; HANDS={'ht_hand','hand_en','gnhk','hand_hi','cam_en','bentham','notes_en','notes_u','wild_hi','wild_u','page_hi','page_en','page_messy','word_in','bill','number','mybill','note_hi','word_ssl','num_ssl','word_hi','real_hand','wild_v','date'}
+CUT={}; HANDS={'ht_hand','hand_en','gnhk','hand_hi','cam_en','bentham','notes_en','notes_u','wild_hi','wild_u','page_hi','page_en','page_messy','word_in','bill','number','mybill','note_hi','word_ssl','num_ssl','word_hi','real_hand','wild_v','date','tight','shop','caps'}
 def clean(q,C):
     """the emptiest column near each word gap, or None where letters touch"""
     d=np.clip(int(np.percentile(q[::3,::5],70))-q[1:-1].astype(np.int16),0,None); d[d<18]=0; d=d.sum(0).astype(np.float32); lim=.06*float(np.partition(d,int(.9*len(d))-1)[int(.9*len(d))-1])+1; v=cv2.blur(d[None],(3,1))[0]; o=[]
@@ -140,6 +140,13 @@ def augh(r,im):
         im=im.copy()
         for _ in range(r.randint(1,max(1,min(6,w//80)))): a,b=r.randint(4,14),r.randint(6,22); x,y=r.randint(28,w-28-a),r.randint(0,h-b); im[y:y+b,x:x+a]=bg
     return im
+def faint(r,im):
+    """a hard pencil or a pale pen, darkened again the way the app does it"""
+    z=np.float32(im); a,b=np.percentile(z,(1,70)); c=b-a
+    if c<60 or b<100: return im
+    k=r.uniform(14,70); z=(z-b)*k/c+min(b,215)+np.random.normal(0,r.uniform(.6,2.6),z.shape); z=np.clip(np.round(z),0,255)
+    if r.random()<.85: a,b=np.percentile(z,(1,70)); z=np.clip((z-b)*130/max(b-a,8)+max(b,200),0,255)
+    return z.astype(np.uint8)
 def aug(r,im):
     h,w=im.shape
     if r.random()<.5: im=cv2.resize(im,(max(8,int(w*r.uniform(.75,1.3))),h),interpolation=cv2.INTER_LINEAR); w=im.shape[1]
@@ -150,6 +157,7 @@ def aug(r,im):
     if r.random()<.2: im=np.clip(im+np.random.normal(0,r.uniform(2,12),im.shape),0,255).astype(np.uint8)
     if r.random()<.1:
         w=im.shape[1]; q=r.randint(3,max(4,min(18,w//6))); x=r.randint(0,max(0,w-q)); im=im.copy(); im[:,x:x+q]=(im[:,x:x+q]*.4+im.mean()*.6).astype(np.uint8)
+    if r.random()<.07: im=faint(r,im)
     return im
 def decode(ids,cs):
     o=[]; p=0

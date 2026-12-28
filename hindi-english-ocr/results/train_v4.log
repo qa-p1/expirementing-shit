@@ -133,3 +133,57 @@ resumed 17000
 19700 loss 0.118 kd 0.113 1053 img/s 20.8min lr 2.8e-04
 19800 loss 0.126 kd 0.121 1209 img/s 21.5min lr 2.8e-04
 19900 loss 0.110 kd 0.106 1085 img/s 22.3min lr 2.8e-04
+20000 loss 0.124 kd 0.118 947 img/s 23.0min lr 2.8e-04
+EVAL 20000 {"hand_hi_wild": [7.2, 74.8], "hx_bill": [2.07, 84.2], "hx_word_hi": [1.68, 94.2], "hand_en_wild": [7.05, 39.5], "hx_word": [1.33, 95.4], "hand_hi_clean": [3.85, 83.1], "hx_messy": [5.31, 57.6], "hx_page_hi": [3.88, 59.0], "print_hi_word": [0.44, 98.6], "print_wild": [0.0, 100.0], "hx_page_en": [2.65, 60.7], "hx_dates": [7.99, 72.3], "hx_tight": [4.59, 76.0], "hx_real": [5.28, 51.9], "hx_ssl": [0.91, 96.3], "hx_caps": [2.43, 84.2], "hx_cells": [1.23, 87.9], "hx_number": [1.25, 94.9]}
+EVAL_SMALLER 20000 {"hand_hi_wild": [7.1, 75.5], "hx_bill": [2.0, 84.5], "hx_word_hi": [1.77, 93.7], "hand_en_wild": [7.06, 39.5], "hx_word": [1.33, 95.4], "hand_hi_clean": [3.91, 83.0], "hx_messy": [5.33, 57.8], "hx_page_hi": [3.9, 59.0], "print_hi_word": [0.38, 98.8], "print_wild": [0.0, 100.0], "hx_page_en": [2.68, 60.1], "hx_dates": [7.99, 72.3], "hx_tight": [4.66, 75.8], "hx_real": [5.36, 51.9], "hx_ssl": [0.89, 96.2], "hx_caps": [2.53, 83.7], "hx_cells": [1.23, 87.7], "hx_number": [1.25, 94.9]}
+20100 loss 0.121 kd 0.116 950 img/s 24.2min lr 2.8e-04
+20200 loss 0.103 kd 0.099 1169 img/s 25.0min lr 2.7e-04
+20300 loss 0.114 kd 0.109 1007 img/s 25.7min lr 2.7e-04
+20400 loss 0.121 kd 0.116 1035 img/s 26.5min lr 2.7e-04
+20500 loss 0.133 kd 0.127 1025 img/s 27.2min lr 2.7e-04
+20600 loss 0.121 kd 0.116 1055 img/s 28.0min lr 2.7e-04
+20700 loss 0.125 kd 0.120 1054 img/s 28.7min lr 2.7e-04
+20800 loss 0.134 kd 0.128 1224 img/s 29.5min lr 2.7e-04
+20900 loss 0.127 kd 0.121 1035 img/s 30.2min lr 2.6e-04
+21000 loss 0.110 kd 0.105 987 img/s 31.0min lr 2.6e-04
+Loading weights:   0%|          | 0/269 [00:00<?, ?it/s]Loading weights: 100%|██████████| 269/269 [00:00<00:00, 6501.22it/s]
+init <All keys matched successfully>
+resumed 21000
+180 shards {'print_hi': 2.5, 'font_hi': 0.6, 'print_en': 1.2, 'font_en': 0.6, 'invoice': 1.0, 'mixed': 0.4, 'random': 0.3, 'hand_hi': 3.5, 'hand_en': 6.0, 'gnhk': 2.2, 'ht_hand': 3.5, 'ht_print': 0.4, 'short': 0.5, 'bentham': 1.2, 'receipt': 1.0, 'notes_en': 2.5, 'notes_u': 0.0, 'real_print': 1.0, 'real_print_hi': 1.0, 'scene_hi': 0.05, 'skip': 0.0, 'wild_hi': 3.0, 'wild_u': 0.0, 'page_hi': 4.5, 'page_en': 3.0, 'page_messy': 2.2, 'word_in': 1.5, 'number': 2.2, 'bill': 9.0, 'note_hi': 1.0, 'mybill': 2.2, 'word_ssl': 5.0, 'num_ssl': 2.5, 'word_hi': 5.0, 'wild_v': 7.0, 'real_hand': 15.0, 'date': 15.0}
+21100 loss 0.135 kd 0.129 645 img/s 1.3min lr 3.0e-04
+21200 loss 0.123 kd 0.118 877 img/s 2.1min lr 3.0e-04
+21300 loss 0.157 kd 0.151 1025 img/s 2.9min lr 3.0e-04
+21400 loss 0.122 kd 0.117 1113 img/s 3.6min lr 3.0e-04
+21500 loss 0.132 kd 0.126 892 img/s 4.4min lr 3.0e-04
+21600 loss 0.120 kd 0.115 1103 img/s 5.1min lr 3.0e-04
+21700 loss 0.109 kd 0.104 922 img/s 5.9min lr 3.0e-04
+21800 loss 0.136 kd 0.130 1096 img/s 6.6min lr 3.0e-04
+21900 loss 0.114 kd 0.109 1135 img/s 7.3min lr 3.0e-04
+22000 loss 0.111 kd 0.105 912 img/s 8.1min lr 3.0e-04
+22100 loss 0.095 kd 0.091 1135 img/s 8.9min lr 3.0e-04
+22200 loss 0.107 kd 0.102 1142 img/s 9.6min lr 3.0e-04
+22300 loss 0.123 kd 0.117 1027 img/s 10.4min lr 3.0e-04
+22400 loss 0.106 kd 0.102 998 img/s 11.1min lr 3.0e-04
+22500 loss 0.117 kd 0.111 1042 img/s 11.8min lr 3.0e-04
+22600 loss 0.101 kd 0.096 1120 img/s 12.6min lr 2.9e-04
+22700 loss 0.113 kd 0.108 1151 img/s 13.3min lr 2.9e-04
+22800 loss 0.131 kd 0.125 983 img/s 14.1min lr 2.9e-04
+22900 loss 0.106 kd 0.102 1082 img/s 14.8min lr 2.9e-04
+23000 loss 0.142 kd 0.136 1022 img/s 15.6min lr 2.9e-04
+23100 loss 0.118 kd 0.112 968 img/s 16.3min lr 2.9e-04
+23200 loss 0.115 kd 0.109 1329 img/s 17.1min lr 2.9e-04
+23300 loss 0.127 kd 0.121 888 img/s 17.8min lr 2.9e-04
+23400 loss 0.115 kd 0.109 1086 img/s 18.5min lr 2.9e-04
+23500 loss 0.109 kd 0.104 1060 img/s 19.3min lr 2.9e-04
+23600 loss 0.130 kd 0.124 993 img/s 20.0min lr 2.9e-04
+23700 loss 0.118 kd 0.113 1015 img/s 20.8min lr 2.9e-04
+23800 loss 0.093 kd 0.088 1287 img/s 21.5min lr 2.8e-04
+23900 loss 0.104 kd 0.099 1070 img/s 22.3min lr 2.8e-04
+24000 loss 0.114 kd 0.109 978 img/s 23.0min lr 2.8e-04
+EVAL 24000 {"hand_hi_wild": [6.8, 73.6], "hx_bill": [1.96, 85.5], "hx_word_hi": [1.61, 94.3], "hand_en_wild": [7.18, 39.7], "hx_word": [1.44, 95.0], "hand_hi_clean": [3.91, 82.6], "hx_messy": [5.38, 58.4], "hx_page_hi": [3.79, 59.7], "print_hi_word": [0.52, 98.3], "print_wild": [0.0, 100.0], "hx_page_en": [2.6, 62.4], "hx_dates": [8.52, 70.2], "hx_tight": [4.34, 77.0], "hx_real": [5.28, 53.1], "hx_ssl": [0.85, 96.1], "hx_caps": [2.53, 83.4], "hx_cells": [1.24, 87.4], "hx_number": [1.16, 95.1]}
+EVAL_SMALLER 24000 {"hand_hi_wild": [6.9, 73.6], "hx_bill": [1.94, 85.7], "hx_word_hi": [1.5, 94.6], "hand_en_wild": [7.19, 39.8], "hx_word": [1.47, 95.0], "hand_hi_clean": [3.95, 82.2], "hx_messy": [5.35, 58.8], "hx_page_hi": [3.82, 59.4], "print_hi_word": [0.52, 98.3], "print_wild": [0.0, 100.0], "hx_page_en": [2.65, 61.6], "hx_dates": [8.87, 69.1], "hx_tight": [4.5, 76.2], "hx_real": [5.23, 50.6], "hx_ssl": [0.85, 96.2], "hx_caps": [2.56, 83.4], "hx_cells": [1.26, 87.6], "hx_number": [1.16, 95.1]}
+24100 loss 0.118 kd 0.113 962 img/s 24.2min lr 2.8e-04
+24200 loss 0.104 kd 0.099 1189 img/s 25.0min lr 2.8e-04
+24300 loss 0.122 kd 0.116 952 img/s 25.7min lr 2.8e-04
+24400 loss 0.113 kd 0.108 1040 img/s 26.5min lr 2.8e-04
+24500 loss 0.118 kd 0.113 1019 img/s 27.2min lr 2.8e-04

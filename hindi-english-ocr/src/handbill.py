@@ -77,7 +77,7 @@ def solve(tok, amount):
 
 def best_of(t):
     """the row's words -> (words before the amount, solution); the amount may be cut in two, or stuck to the rate"""
-    while t and not re.search(r'\d', t[-1]) and len(t[-1]) <= 2: t = t[:-1]
+    while t and not re.search(r'\d', t[-1]) and len(t[-1]) <= 3: t = t[:-1]
     if len(t) < 2: return None
     H = [(t[:-1], t[-1], 0.)]; v = value(t[-1])
     if len(t) > 3 and re.fullmatch(r'[\d,]{1,4}', t[-2].translate(HIN)) and re.fullmatch(r'[\d,]{2,4}(\.\d\d)?(/-|/=|=)?', t[-1]): H.append((t[:-2], t[-2] + t[-1], .4))
@@ -124,7 +124,7 @@ def handbill(R):
     if not P or len(P) < .6 * cand: return None
     if len(P) == 1:                                                         # one item only: it must work out exactly and its amount must be written again below as the total
         k, a = P[0][0], P[0][2][3]; e = join.get(k, k)
-        head = len({m.lower() for r in R[max(0, k - 5):k] for g in r for m in HEAD3.findall(g.text)}) >= 2     # or it stands under a printed heading
+        head = len({m.lower() for r in R[max(0, k - 5):k] for g in r for m in HEAD3.findall(g.text)}) >= 2 or a >= 1000 and re.match(r'\W*1\s*[).:\]]\s*\S', ' '.join(g.text for g in R[k])) is not None     # or it stands under a printed heading, or was numbered 1)
         if P[0][2][0] >= .3 or a < 100 or not (head or any(value(w) == a for r in R[e + 1:] for w in ' '.join(g.text for g in r).split())): return None
     P = sorted(P + [o for o in loose if P[0][0] < o[0] < P[-1][0]], key=lambda p: p[0]); done = []; cur = []; at = {p[0]: p for p in P}; shut = None
     for k in range(P[0][0], min(len(R), P[-1][0] + 7)):                      # items end where their written sum stands; discounts, tax and parcel lines follow it, or a second bill on the same page
@@ -178,6 +178,11 @@ def fixes(t):
     if re.search(r'\d', s) and re.fullmatch(r'[\dGODoQlISsBbZz]+', s) and re.search(r'\D', s): d = s.replace('G', '0').translate(DIG); d.isdigit() and o.append((d, float(d)))
     if re.fullmatch(r'\d{2,6}', s): o += [(s + '0', float(s + '0'))] + ([(s + '00', float(s + '00'))] if s.endswith('0') else [])
     return o
+
+
+def filled(T):
+    """a table with at least one row of numbers, not only its printed heading"""
+    return any(sum(value(str(c)) is not None for c in r) >= 2 for r in T)
 
 
 def prove(T):

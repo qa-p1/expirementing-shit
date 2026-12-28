@@ -32,6 +32,14 @@ def likely(L, y):
     return np.logaddexp(a[-1], a[-2]) if S > 1 else a[-1]
 
 
+
+def ink(m):
+    """faint writing on light paper is made darker"""
+    v = np.sort(m, axis=None); at = lambda f: float(v[int(f * (v.size - 1))]); a, b = at(.01), at(.7)
+    if b - a >= 80 or at(.5) <= 90: return m
+    return np.clip((m.astype(np.float32) - b) * (130 / max(b - a, 8)) + max(b, 200), 0, 255).astype(np.uint8)
+
+
 SURE = .95
 class Reader:
     def __init__(s, onnx, words=None, threads=2, partner=None):
@@ -48,7 +56,7 @@ class Reader:
         if im.shape[1]*48<40*im.shape[0]: n=int((56-im.shape[1]*48/im.shape[0])/2*im.shape[0]/48)+1; im=cv2.copyMakeBorder(im,0,0,n,n,cv2.BORDER_CONSTANT,value=int(np.percentile(im,85)))      # a lone mark needs paper around it
         w = max(8, min(2400, round(im.shape[1] * 48 / im.shape[0])))
         im = cv2.resize(im, (w, 48), interpolation=cv2.INTER_AREA if im.shape[0] > 48 else cv2.INTER_CUBIC)
-        im = cv2.copyMakeBorder(im, 0, 0, 0, (-w) % 8 + 8, cv2.BORDER_CONSTANT, value=127)
+        im = cv2.copyMakeBorder(ink(im), 0, 0, 0, (-w) % 8 + 8, cv2.BORDER_CONSTANT, value=127)
         x = {'x': ((im.astype(np.float32) / 255 - .5) / .5)[None, None]}; n = w // 4 + 1; quick = False
         if s.p:                                        # the small reader goes first: what it is sure about is not read again
             Q = s.p.run(None, x)[0][0][:n].astype(np.float64) if Q is None else Q; g2, t2, T2, q2 = s.decode(Q); quick = small or bool(q2) and min(q2) >= SURE; s.q = Q
@@ -102,7 +110,7 @@ def rotate(im, deg):
 
 
 # ---------------------------------------------------------------- layout
-from handbill import handbill, prove, show
+from handbill import handbill, prove, show, filled
 HEADS = re.compile(r'(?i)\b(qty|quantity|rate|price|amount|amt|particulars?|description|item|hsn|total)\b|मात्रा|दर|राशि|विवरण|मूल्य|रकम')
 
 
@@ -199,7 +207,7 @@ def find_tables(R):
     while i < len(R):
         if len(R[i]) < 3: i += 1; continue
         j = i + 1; last = i
-        while j < len(R) and j - last <= 2:
+        while j < len(R) and j - last <= 4:
             gap = med([g.cy for g in R[j]]) - med([g.cy for g in R[last]]); h = med([g.h for g in R[last]])
             if gap > 5.5 * h * (j - last): break
             if len(R[j]) >= 3: last = j
@@ -443,10 +451,10 @@ class MiniPini:
         im, B, info = s.upright(im); S = []; _, C, Q, _ = cv2.QRCodeDetector().detectAndDecodeMulti(im); codes = [t for t in (C or ()) if t]
         Q = [q.reshape(-1, 1, 2).astype(np.float32) for q in (Q if Q is not None else ())]; inq = lambda x, y: any(cv2.pointPolygonTest(q, (float(x), float(y)), True) > -6 for q in Q); B = [b for b in B if not inq(*b[0])]
         for again in (0, 1):
-            S = []; Q = {}
+            S = []; odds = {}
             if getattr(s.read, 'p', None):                                 # find a pattern in the background, and the true tilt, before the slow reading
                 for i, b in enumerate(B):
-                    t, c, w = s.read(crop(im, b), True); Q[i] = s.read.q
+                    t, c, w = s.read(crop(im, b), True); odds[i] = s.read.q
                     if t.strip() and c > .3: S.append(Seg(b, tidy(t), c, w)); S[-1].i = i
                 D = decor(S)
                 if D:
@@ -456,18 +464,18 @@ class MiniPini:
             else: gone = ()
             for i, b in enumerate(B):
                 if i in gone: continue
-                t, c, w = s.read(crop(im, b), False, Q[i]) if Q else s.read(crop(im, b))
+                t, c, w = s.read(crop(im, b), False, odds[i]) if odds else s.read(crop(im, b))
                 if t.strip() and c > .3: S.append(Seg(b, tidy(t), c, w))
             D = decor(S); S = [g for j, g in enumerate(S) if j not in D]
             if not D: break
             info['pattern_ignored'] = info.get('pattern_ignored', 0) + len(D)
-            if again or Q: break
+            if again or odds: break
             a = lean(S)                 # the pattern may have fooled the straightening
             if abs(a) < 1: break
             im = rotate(im, a); info['tilt_fixed'] = round(info.get('tilt_fixed', 0) + a, 1); B = s.det(im)
         G = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY); K = boxes_to_tick(G, med([g.h for g in S], 20) * .7) if S else []; K = [k for k in K if not inq(k[0] + k[2] / 2, k[1] + k[2] / 2)]
         FLAT and flatten(S)
-        bl = blocks(S, K) if S else []; [prove(b['rows']) for b in bl if b['type'] == 'table']; RR = group_rows(S); h = handbill(RR) if S and not any(b['type'] == 'table' and sum(len(HEADS.findall(' '.join(x))) for x in b['rows'][:3]) >= 2 for b in bl) else None
+        bl = blocks(S, K) if S else []; [prove(b['rows']) for b in bl if b['type'] == 'table']; RR = group_rows(S); h = handbill(RR) if S and not any(b['type'] == 'table' and sum(len(HEADS.findall(' '.join(x))) for x in b['rows'][:3]) >= 2 and filled(b['rows']) for b in bl) else None
         if h:                                                                # a handwritten bill whose sums work out
             q = [g for r in RR[h['first']:h['last'] + 1] for g in r]; y0, y1 = min(g.y0 for g in q), max(g.y1 for g in q); in_ = lambda b: b['y'] > y0 - 5 and b.get('y1', b['y']) < y1 + 5
             t = dict(type='table', rows=h['rows'], conf=[[1.] * len(r) for r in h['rows']], y=y0, sums_ok=h['total'] is not None, repaired=h['repaired']); up = [b for b in bl if not in_(b) and b['y'] < y0]; bl = up + [t] + [b for b in bl if not in_(b) and b['y'] >= y0]

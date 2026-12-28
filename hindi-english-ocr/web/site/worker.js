@@ -212,8 +212,14 @@ function strip(im, b, flip) { // cut the tilted box out as a grey strip, 48 pixe
     const n = Math.ceil((56 - W) / 2), W2 = W + 2 * n, P2 = Math.ceil((W2 + 8) / 8) * 8, q = new Float32Array(H * P2).fill((127 / 255 - .5) / .5), v = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) v.push(o[y * P + x]);
     const g = v.slice().sort((a, b) => a - b)[Math.floor(v.length * .85)];
     for (let y = 0; y < H; y++) for (let x = 0; x < W2; x++) q[y * P2 + x] = x >= n && x < n + W ? o[y * P + x - n] : g;
-    return { o: q, W: W2, P: P2 };
+    return ink(q, W2, P2);
   }
+  return ink(o, W, P);
+}
+function ink(o, W, P) { // faint writing on light paper is made darker
+  const v = []; for (let y = 0; y < 48; y++) for (let x = 0; x < W; x++) v.push(o[y * P + x]);
+  const s = Float32Array.from(v).sort(), at = f => (s[Math.floor(f * (s.length - 1))] * .5 + .5) * 255, a = at(.01), b = at(.7), u = Math.max(b, 200), k = 130 / Math.max(b - a, 8);
+  if (b - a < 80 && at(.5) > 90) for (let y = 0; y < 48; y++) for (let x = 0; x < W; x++) { const i = y * P + x; o[i] = (Math.max(0, Math.min(255, ((o[i] * .5 + .5) * 255 - b) * k + u)) / 255 - .5) / .5; }
   return { o, W, P };
 }
 
@@ -342,7 +348,7 @@ function tables(R) {
   for (let i = 0; i < R.length;) {
     if (R[i].length < 3) { i++; continue; }
     let last = i;
-    for (let j = i + 1; j < R.length && j - last <= 2; j++) {
+    for (let j = i + 1; j < R.length && j - last <= 4; j++) {
       if (med(R[j].map(g => g.cy)) - med(R[last].map(g => g.cy)) > 5.5 * med(R[last].map(g => g.h)) * (j - last)) break;
       if (R[j].length >= 3) last = j;
     }
@@ -610,7 +616,7 @@ function solve(tok, amount) { // [cost, quantity, rate, amount, where quantity, 
   return best && best[0] < 3.2 ? best : null;
 }
 function bestOf(t) { // the amount may be cut in two, or stuck to the rate
-  t = t.slice(); while (t.length && !num0.test(t[t.length - 1]) && t[t.length - 1].length <= 2) t.pop();
+  t = t.slice(); while (t.length && !num0.test(t[t.length - 1]) && t[t.length - 1].length <= 3) t.pop();
   if (t.length < 2) return null;
   const n = t.length, end = t[n - 1], head = t.slice(0, -1), H = [[head, end, 0]], v = value(end);
   if (n > 3 && /^[\d,]{1,4}$/.test(t[n - 2]) && /^[\d,]{2,4}(\.\d\d)?(\/-|\/=|=)?$/.test(end)) H.push([t.slice(0, -2), t[n - 2] + end, .4]);
@@ -634,6 +640,7 @@ function fixes(t) {
   if (/^\d{2,6}$/.test(s)) { o.push([s + '0', +(s + '0')]); if (s.endsWith('0')) o.push([s + '00', +(s + '00')]); }
   return o;
 }
+const filled = T => T.some(r => r.filter(c => value(String(c)) !== null).length >= 2); // at least one row of numbers, not only the printed heading
 function prove(T) {
   if (T.length < 2) return T;
   const W = T.map(r => r.flatMap((x, c) => String(x).split(/\s+/).filter(Boolean).map((w, k) => [c, k, w]))), plain = w => value(hin(w).replace(/(?<=\d)(pcs?|p|mtr|kg)?\.?$/i, ''));
@@ -667,7 +674,7 @@ function handbill(R) {
   const first = P[0][0], stopP = P[P.length - 1][0], cand = R.slice(first, stopP + 1).filter(r => r.length >= 2 && (value(r[r.length - 1].text) || 0) >= 100 && parts(r).length >= 3).length;
   if (P.length < .6 * cand) return null;
   if (P.length === 1) { // one item only: it must work out exactly and its amount must be written again below as the total
-    const a = P[0][2][3], e = join.has(first) ? join.get(first) : first; head = new Set(R.slice(Math.max(0, first - 5), first).flat().flatMap(g => [...g.text.matchAll(new RegExp(HEAD3, 'gi'))].map(m => (m[1] || '').toLowerCase()))).size >= 2; // or it stands under a printed heading
+    const a = P[0][2][3], e = join.has(first) ? join.get(first) : first, head = new Set(R.slice(Math.max(0, first - 5), first).flat().flatMap(g => [...g.text.matchAll(new RegExp(HEAD3, 'gi'))].map(m => (m[1] || '').toLowerCase()))).size >= 2 || (a >= 1000 && /^[^\p{L}\p{N}_]*1\s*[).:\]]\s*\S/u.test(R[first].map(g => g.text).join(' '))); // or it stands under a printed heading, or was numbered 1)
     if (P[0][2][0] >= .3 || a < 100 || !head && !R.slice(e + 1).some(r => parts(r).some(w => value(w) === a))) return null;
   }
   P = [...P, ...open_.filter(o => o[0] > first && o[0] < stopP)].sort((a, b) => a[0] - b[0]);
@@ -760,7 +767,7 @@ async function scan(im, model) {
   im = level(im, a); B = await detect(im);
   }
   S.forEach(g => unsure.push(...g.un)); flatten(S);
-  let blocks = S.length ? layout(S) : []; blocks.forEach(b => b.type === 'table' && prove(b.rows)); const RR = S.length ? rows(S) : [], hb = blocks.some(b => b.type === 'table' && (b.rows.slice(0, 3).flat().join(' ').match(HEADS) || []).length >= 2) ? null : handbill(RR), L = S.length ? rows(S).map(r => r.map(g => g.text).join('  ')) : [];
+  let blocks = S.length ? layout(S) : []; blocks.forEach(b => b.type === 'table' && prove(b.rows)); const RR = S.length ? rows(S) : [], hb = blocks.some(b => b.type === 'table' && (b.rows.slice(0, 3).flat().join(' ').match(HEADS) || []).length >= 2 && filled(b.rows)) ? null : handbill(RR), L = S.length ? rows(S).map(r => r.map(g => g.text).join('  ')) : [];
   if (hb) {
     const q = RR.slice(hb.first, hb.last + 1).flat(), y0 = Math.min(...q.map(g => g.cy - g.h / 2)), y1 = Math.max(...q.map(g => g.cy + g.h / 2)), mid = b => b.y1 === undefined ? b.y + 1 : (b.y + b.y1) / 2;
     const t = { type: 'table', rows: hb.rows, y: y0, y1, handbill: true, sumsOk: hb.total !== null, sum: hb.sum, fixed: hb.fixed, loose: hb.loose }; blocks = [...blocks.filter(b => mid(b) < y0), t, ...blocks.filter(b => mid(b) > y1)];
