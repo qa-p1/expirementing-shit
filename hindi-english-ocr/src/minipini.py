@@ -22,10 +22,24 @@ def fixdate(t):
             d, mo, y = (q[1], q[2], q[4]) if s == 2 else (q[1], q[3], q[4])
             if isdate(d, mo, y) and (s != 2 or a or len(y) == 4): return a + (b if s == 0 else f'{d}/{mo}/{y}')
     return t
+def likely(L, y):
+    """log probability of a text over all ways to place its letters in time"""
+    S = 2 * len(y) + 1; e = np.zeros(S, int); e[1::2] = y; a = np.full(S, -1e9); a[0] = L[0, 0]
+    if S > 1: a[1] = L[0, e[1]]
+    same = np.ones(S, bool); same[2:] = (e[2:] == 0) | (e[2:] == e[:-2])
+    for t in range(1, len(L)):
+        b = np.logaddexp(a, np.r_[-1e9, a[:-1]]); b = np.where(same, b, np.logaddexp(b, np.r_[-1e9, -1e9, a[:-2]][:S])); a = b + L[t, e]
+    return np.logaddexp(a[-1], a[-2]) if S > 1 else a[-1]
+
+
 class Reader:
-    def __init__(s, onnx, words=None, threads=2):
-        s.s = sess(onnx, threads); base = re.sub(r'(_int8|_fp16)?\.onnx$', '', onnx)
-        s.c = [''] + list(open(base + '.chars.txt', encoding='utf8').read().rstrip('\n')); s.lex = Lex(words, .2) if words else None
+    def __init__(s, onnx, words=None, threads=2, partner=None):
+        s.p = sess(partner, threads) if partner else None; s.s = sess(onnx, threads); base = re.sub(r'(_int8|_fp16)?\.onnx$', '', onnx)
+        s.c = [''] + list(open(base + '.chars.txt', encoding='utf8').read().rstrip('\n')); s.lex = Lex(words, .2) if words else None; s.i = {c: i for i, c in enumerate(s.c)}
+
+    def decode(s, P):
+        k = P.argmax(1); T = [i for i, a in enumerate(k) if a and (i == 0 or a != k[i - 1])]; g = ''.join(s.c[k[i]] for i in T); q = [float(P[i, k[i]]) for i in T]
+        return g, s.lex(P, s.c) if s.lex and q and min(q) < .97 else g, T, q
 
     def __call__(s, im):
         """-> text, confidence, [(word, x0 share, x1 share, confidence)]"""
@@ -34,19 +48,21 @@ class Reader:
         w = max(8, min(2400, round(im.shape[1] * 48 / im.shape[0])))
         im = cv2.resize(im, (w, 48), interpolation=cv2.INTER_AREA if im.shape[0] > 48 else cv2.INTER_CUBIC)
         im = cv2.copyMakeBorder(im, 0, 0, 0, (-w) % 8 + 8, cv2.BORDER_CONSTANT, value=127)
-        P = s.s.run(None, {'x': ((im.astype(np.float32) / 255 - .5) / .5)[None, None]})[0][0][:w // 4 + 1].astype(np.float64)
-        k = P.argmax(1); T = [i for i, a in enumerate(k) if a and (i == 0 or a != k[i - 1])]
-        g = ''.join(s.c[k[i]] for i in T); q = [float(P[i, k[i]]) for i in T]
+        x = {'x': ((im.astype(np.float32) / 255 - .5) / .5)[None, None]}; P = s.s.run(None, x)[0][0][:w // 4 + 1].astype(np.float64)
+        g, t, T, q = s.decode(P)
         if not g.strip(): return '', 0., []
-        W = []; a = 0
+        W = []
         for m in re.finditer(r'\S+', g):
             i, j = m.start(), m.end() - 1; W.append([m.group(), max(0, T[i] - 1.5) / len(P), min(len(P), T[j] + 2.5) / len(P), min(q[i:j + 1])])
-        t = g
-        if s.lex and min(q) < .97:
-            t = s.lex(P, s.c); D = t.split()
-            if len(D) == len(W):                       # same number of words: keep the positions, take the dictionary spelling
-                for w_, d in zip(W, D): w_[0] = d
-            else: t = g
+        if s.p:                                        # a second, smaller reader gives its opinion; where they differ, both judge every proposal
+            Q = s.p.run(None, x)[0][0][:len(P)].astype(np.float64); g2, t2, _, _ = s.decode(Q)
+            if g2.strip() and t2 != t:
+                k = .25 if re.search('[\u0900-\u097f]', g) else .7; L = [np.log(np.maximum(z, 1e-6)) for z in (P, Q)]
+                t = max(dict.fromkeys([t, t2, g, g2]), key=lambda c: likely(L[0], [s.i[a] for a in c]) + k * likely(L[1], [s.i[a] for a in c]) + (1 + k) * .2 * sum(s.lex.word(z) for z in c.split() if s.lex))
+        D = t.split()
+        if len(D) == len(W):                           # same number of words: keep the positions, take the better spelling
+            for w_, d in zip(W, D): w_[0] = d
+        elif not s.p: t = g
         t = ' '.join(t.split()); f = fixdate(t)
         if f != t:
             t = f
@@ -394,8 +410,8 @@ def fields(B, lines):
 
 # ---------------------------------------------------------------- the whole thing
 class MiniPini:
-    def __init__(s, reader, det='models/PP-OCRv6_tiny_det/inference.onnx', words='exp/words.bin', side=1280, threads=2):
-        s.read = reader if callable(reader) else Reader(reader, words if words and os.path.exists(words) else None, threads); s.det = Detector(det, side=side)
+    def __init__(s, reader, det='models/PP-OCRv6_tiny_det/inference.onnx', words='exp/words.bin', side=1280, threads=2, partner=None):
+        s.read = reader if callable(reader) else Reader(reader, words if words and os.path.exists(words) else None, threads, partner); s.det = Detector(det, side=side)
         if getattr(s.read, 'lex', None): KNOWN.update(s.read.lex.d)
 
     def upright(s, im):

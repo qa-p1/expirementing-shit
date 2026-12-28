@@ -41,7 +41,7 @@ elif C=='make':                                                                 
             for _ in range(4 if hand(n,i,t) else 1): W.add(cv2.imread(f'{D}{n}/{i:03}.png',0),t,'mybill');q+=1
     print(q,W.close())
 elif C=='score':
-    import onnxruntime;r=Reader(sys.argv[2],'exp/words.bin',4);S=json.load(open(D+'split.json'));A=[];num=lambda q:re.findall(r'\d[\d,./]*\d|\d',q);cl=lambda q:re.sub(r'[^\d]','',q)
+    import onnxruntime;r=Reader(sys.argv[2],'exp/words.bin',4,os.environ.get('PARTNER'));S=json.load(open(D+'split.json'));A=[];num=lambda q:re.findall(r'\d[\d,./]*\d|\d',q);cl=lambda q:re.sub(r'[^\d]','',q)
     for side,name in(('k','known suppliers, new bills'),('n','suppliers never seen'),('t','bills used for training')):
         if len(sys.argv)>3 and side not in sys.argv[3]: continue
         e=c=ex=m=k=n=pe=pc=0;B=[]
