@@ -132,7 +132,7 @@ def evaluate(net,root,cs,dev,sets,cap=1000):
     from common import score; import pyarrow.parquet as pq; net.eval(); R={}
     for n in sets:
         t=pq.read_table(f'{root}/data/test/{n}.parquet').to_pydict(); I=[]; 
-        for b in t['png'][:cap]: I.append(fit(cv2.imdecode(np.frombuffer(b,np.uint8),0)))
+        for b in t['png'][:cap]: I.append(fit(pad(cv2.imdecode(np.frombuffer(b,np.uint8),0))))
         o=sorted(range(len(I)),key=lambda i:I[i].shape[1]); out=['']*len(I)
         gr=[]
         for i in o:

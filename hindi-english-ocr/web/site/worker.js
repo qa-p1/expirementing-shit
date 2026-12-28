@@ -149,6 +149,12 @@ function strip(im, b, flip) { // cut the tilted box out as a grey strip, 48 pixe
     }
     o[y * P + x] = (v / (n * n) / 255 - .5) / .5;
   }
+  if (W < 40) { // a lone mark needs paper around it
+    const n = Math.ceil((56 - W) / 2), W2 = W + 2 * n, P2 = Math.ceil((W2 + 8) / 8) * 8, q = new Float32Array(H * P2).fill((127 / 255 - .5) / .5), v = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) v.push(o[y * P + x]);
+    const g = v.slice().sort((a, b) => a - b)[Math.floor(v.length * .85)];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W2; x++) q[y * P2 + x] = x >= n && x < n + W ? o[y * P + x - n] : g;
+    return { o: q, W: W2, P: P2 };
+  }
   return { o, W, P };
 }
 

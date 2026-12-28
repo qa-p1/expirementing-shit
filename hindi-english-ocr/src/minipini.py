@@ -18,6 +18,7 @@ class Reader:
     def __call__(s, im):
         """-> text, confidence, [(word, x0 share, x1 share, confidence)]"""
         if im.ndim == 3: im = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)
+        if im.shape[1]*48<40*im.shape[0]: n=int((56-im.shape[1]*48/im.shape[0])/2*im.shape[0]/48)+1; im=cv2.copyMakeBorder(im,0,0,n,n,cv2.BORDER_CONSTANT,value=int(np.percentile(im,85)))      # a lone mark needs paper around it
         w = max(8, min(2400, round(im.shape[1] * 48 / im.shape[0])))
         im = cv2.resize(im, (w, 48), interpolation=cv2.INTER_AREA if im.shape[0] > 48 else cv2.INTER_CUBIC)
         im = cv2.copyMakeBorder(im, 0, 0, 0, (-w) % 8 + 8, cv2.BORDER_CONSTANT, value=127)

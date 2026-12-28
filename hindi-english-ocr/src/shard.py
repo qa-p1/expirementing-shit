@@ -13,3 +13,7 @@ class Writer:
 class Reader:
     def __init__(s,path): s.b=np.memmap(path+'.bin',np.uint8,'r'); z=np.load(path+'.npz'); s.off,s.w=z['off'],z['w']; j=json.load(open(path+'.json')); s.t,s.k=j['t'],j['k']
     def img(s,i): return cv2.imdecode(np.asarray(s.b[s.off[i]:s.off[i+1]]),0)
+def pad(im):
+    """a lone mark needs paper around it"""
+    if im.shape[1]*48>=40*im.shape[0]: return im
+    n=int((56-im.shape[1]*48/im.shape[0])/2*im.shape[0]/48)+1; return cv2.copyMakeBorder(im,0,0,n,n,cv2.BORDER_CONSTANT,value=int(np.percentile(im,85)))

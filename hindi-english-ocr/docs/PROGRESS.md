@@ -71,4 +71,6 @@ Without dictionary, letters wrong / items exactly right:
 - Averaging the weights of both rounds did not help.
 - English: 0.1% of letters wrong on lines it trained on, about 8% on new writers. It learned its small sets by heart (5,882 GNHK lines, shown about 60 times per round).
 - Round 3 answers that with `augh()` (slant, wobble, pen thickness, low resolution, shadows, ruled lines, hidden bits) and `recombine()` (lines rebuilt from words of neighbouring lines; word positions come from the model itself, `src/cuts.py`).
+- First try of round 3 made printed Hindi worse (1.2 to 2.2): word cuts left slivers of neighbouring letters at the edges, so the model learned to ignore strokes there and dropped first letters. Cuts are now made only at clean gaps.
+- Lone marks such as a danda, cropped 4 to 9 pixels wide, were stretched in training but not when reading. Very narrow crops now get blank paper around them everywhere (`pad()`), and `src/short.py` adds such samples. On 1,000 printed Hindi words, letters wrong / exact: round 2 of the big model 1.26 / 95.6 to 0.36 / 98.8, small model 1.54 / 94.8 to 0.80 / 97.3. The bill test did not change beyond noise.
 
