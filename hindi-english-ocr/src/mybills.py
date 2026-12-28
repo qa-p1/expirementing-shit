@@ -7,6 +7,9 @@ import sys,os,glob,json,random,re;sys.path.insert(0,'src');import cv2,numpy as n
 D='private/bills/';os.makedirs(D,exist_ok=True);C=sys.argv[1]
 def truth(n): return {int(a):b.strip() for a,b in (l.split('|',1) for l in open(f'{D}{n}/truth.txt',encoding='utf8').read().split('\n') if '|' in l)}
 names=lambda:sorted(os.path.basename(os.path.dirname(f)) for f in glob.glob(D+'*/truth.txt'))
+sys.path.insert(0,'private/tools')
+try: from hand import hand                                                            # private: which pieces are handwriting and which are part of the printed form
+except ImportError: hand=lambda b,i,t:True
 if C=='cut':
     M=MiniPini('exp/m34_int8.onnx',threads=3);from PIL import Image,ImageDraw,ImageFont;F=ImageFont.truetype('data/fonts/gf/ofl/kalam/Kalam-Regular.ttf',17)
     for f in sys.argv[2:]:
@@ -28,17 +31,27 @@ elif C=='split':
         if k: [S.setdefault(n,k[0]) for n in G[g]]
     for g in new: side='x' if sum(v=='x' for v in S.values())<.4*tot else 't';[S.setdefault(n,side) for n in G[g]]
     json.dump(S,open(D+'split.json','w'));print('exam',sum(v=='x' for v in S.values()),'training',sum(v=='t' for v in S.values()))
-elif C=='make':
-    from shard import Writer;S=json.load(open(D+'split.json'));os.makedirs('private/shards',exist_ok=True);W={k:Writer(f'private/shards/mybill_{k}') for k in 'tx'}
+elif C=='make':                                                                        # '^' = item name guessed: train on it, exam counts its numbers only. '~' = name unknown: never trained on
+    from shard import Writer;S=json.load(open(D+'split.json'));os.makedirs('private/shards',exist_ok=True);W=Writer('private/shards/mybill_t');q=0
     for n in names():
+        if S.get(n)!='t': continue
         for i,t in truth(n).items():
-            if t and t!='?': W[S[n]].add(cv2.imread(f'{D}{n}/{i:03}.png',0),t,'mybill')
-    print({k:w.close() for k,w in W.items()})
+            if t in('','?') or t[0]=='~': continue
+            t=t.lstrip('^')
+            for _ in range(4 if hand(n,i,t) else 1): W.add(cv2.imread(f'{D}{n}/{i:03}.png',0),t,'mybill');q+=1
+    print(q,W.close())
 elif C=='score':
-    r=Reader(sys.argv[2],'exp/words.bin',3);S=json.load(open(D+'split.json'));side=sys.argv[3] if len(sys.argv)>3 else 'x';e=c=k=n=0;B=[]
-    for b in names():
-        if S[b]!=side: continue
-        for i,t in truth(b).items():
-            if not t or t=='?': continue
-            g=r(cv2.imread(f'{D}{b}/{i:03}.png'))[0].strip();e+=L.distance(g,t);c+=len(t);A,Z=(re.findall(r'\d[\d,./]*\d|\d',q) for q in(g,t));n+=len(Z);k+=sum(z in A for z in Z);g!=t and B.append((b,i,g,t))
-    print(f'{os.path.basename(sys.argv[2])} {side}: letters wrong {100*e/max(1,c):.1f}% | numbers exactly right {k} of {n}');[print('  ',*x,sep=' | ') for x in B[:25]]
+    import onnxruntime;r=Reader(sys.argv[2],'exp/words.bin',4);S=json.load(open(D+'split.json'));A=[];num=lambda q:re.findall(r'\d[\d,./]*\d|\d',q);cl=lambda q:re.sub(r'[^\d]','',q)
+    for side,name in(('k','known suppliers, new bills'),('n','suppliers never seen'),('t','bills used for training')):
+        if len(sys.argv)>3 and side not in sys.argv[3]: continue
+        e=c=ex=m=k=n=pe=pc=0;B=[]
+        for b in names():
+            if S.get(b)!=side: continue
+            for i,t in truth(b).items():
+                if t in('','?'): continue
+                soft=t[0] in '^~';t=t.lstrip('^~');g=r(cv2.imread(f'{D}{b}/{i:03}.png'))[0].strip();A.append((b,i,g,t))
+                if not hand(b,i,t): pe+=L.distance(g,t);pc+=len(t);continue
+                G=[cl(z) for z in num(g)];Z=[cl(z) for z in num(t)];n+=len(Z);k+=sum(z in G for z in Z)
+                if not soft: e+=L.distance(g,t);c+=len(t);m+=1;ex+=g==t;g!=t and B.append((b,i,g,t))
+        print(f'{os.path.basename(sys.argv[2])} | {name}: handwriting letters wrong {100*e/max(1,c):.1f}%, pieces exactly right {100*ex/max(1,m):.0f}% of {m}, handwritten numbers right {100*k/max(1,n):.0f}% of {n} | printed letters wrong {100*pe/max(1,pc):.1f}%')
+    json.dump(A,open('private/last_'+os.path.basename(sys.argv[2])+'.json','w'),ensure_ascii=False)

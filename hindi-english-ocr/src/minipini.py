@@ -112,6 +112,24 @@ def lean(S):
     return best[1]
 
 
+FLAT = not os.environ.get('NOFLAT')
+
+
+def flatten(S):
+    """rows of a photo often lean or bend a little across the page: find the lean and the bend that make the rows sharpest and take them out of the heights"""
+    if len(S) < 12: return
+    x = np.array([(g.x0 + g.x1) / 2 for g in S]); y = np.array([g.box[0][1] for g in S], float); W = np.array([g.x1 - g.x0 for g in S]); h = med([g.h for g in S]); half = max(1., (x.max() - x.min()) / 2); u = (x - (x.max() + x.min()) / 2) / half
+    a = [np.tan(np.radians(g.box[2])) for g in S if g.box[1][0] > 4 * g.box[1][1]]; a0 = med(a, 0) * half / h; far = np.abs(u[:, None] - u[None]) > .25          # everything in line heights per half page
+    def score(p, c): v = (y - (p * u + c * u * u) * h) / h; d = v[:, None] - v[None]; return float((np.exp(-(d / .16) ** 2) * far).sum())
+    base = score(0, 0); best = (base * 1.06 + 1, 0., 0.)
+    for step, P, C in ((.12, np.arange(-2.4, 2.41, .12), np.arange(-.9, .91, .15)), (.03, None, None)):
+        if P is None: P = best[1] + np.arange(-.12, .121, .03); C = best[2] + np.arange(-.12, .121, .04)
+        for p in P:
+            for c in C: q = score(p, c) * np.exp(-((p - a0) / 1.1) ** 2 - (c / .9) ** 2); best = max(best, (q, float(p), float(c)))
+    if best[1] or best[2]:
+        for g, v in zip(S, (best[1] * u + best[2] * u * u) * h): g.cy -= v; g.y0 -= v; g.y1 -= v
+
+
 def group_rows(S):
     R = []
     for g in sorted(S, key=lambda g: g.cy):
@@ -396,6 +414,7 @@ class MiniPini:
             if abs(a) < 1: break
             im = rotate(im, a); info['tilt_fixed'] = round(info.get('tilt_fixed', 0) + a, 1); B = s.det(im)
         G = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY); K = boxes_to_tick(G, med([g.h for g in S], 20) * .7) if S else []; K = [k for k in K if not inq(k[0] + k[2] / 2, k[1] + k[2] / 2)]
+        FLAT and flatten(S)
         bl = blocks(S, K) if S else []; RR = group_rows(S); h = handbill(RR) if S and not any(b['type'] == 'table' and sum(len(HEADS.findall(' '.join(x))) for x in b['rows'][:3]) >= 2 for b in bl) else None
         if h:                                                                # a handwritten bill whose sums work out
             q = [g for r in RR[h['first']:h['last'] + 1] for g in r]; y0, y1 = min(g.y0 for g in q), max(g.y1 for g in q); in_ = lambda b: b['y'] > y0 - 5 and b.get('y1', b['y']) < y1 + 5

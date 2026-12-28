@@ -7,6 +7,6 @@ o,a,p=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]);M=MiniPini(o,threads=1);D=[j
 for d in D[a::p]:
     r=M.scan(cv2.imread('data/raw/pharm/'+d['image']));W=[' '.join(g.text for g in x) for x in group_rows(r['segs'])];N=[[float(v.replace(',','')) for v in re.findall(r'\d[\d,]*\.?\d*',w) if v.replace(',','').count('.')<2] for w in W]
     for q in d['required']:
-        b=q['brand'].lower();ok=lambda w:fuzz.partial_ratio(b,w.lower())>=80;am=lambda v:any(abs(x-round(y,2))<.011 for x in v for y in q['amounts'])
+        b=q['brand'].lower();ok=lambda w:fuzz.partial_ratio(b,w.lower())>=80;am=lambda v:any(abs(x-round(y,2))<.011 for x in v for y in q['amounts']) if q['amounts'] else True
         O.append([d['id'],int(any(ok(w) for w in W)),int(any(am(v) for v in N)),int(any(ok(w) and am(v) and (q['qty'] is None or any(abs(x-q['qty'])<.01 for x in v)) for w,v in zip(W,N)))])
 json.dump(O,open(f"out/pharm_{os.path.basename(o)[:-5]}_{a}.json",'w'));print('done',a,len(O),flush=True)

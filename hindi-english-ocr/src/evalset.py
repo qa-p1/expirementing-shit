@@ -1,0 +1,3 @@
+"""letters wrong and exact of a checkpoint on every test set, the same way the trainer does it. usage: evalset.py CKPT HF [CAP]"""
+import sys,glob,json;sys.path.insert(0,'src');import torch;from train import Net,charset,evaluate
+cs=charset();n=Net(sys.argv[2],len(cs)+1);n.load_state_dict(torch.load(sys.argv[1],map_location='cpu')['ema']);dev='cuda' if torch.cuda.is_available() else 'cpu';n=n.to(dev).float();S=[f.split('/')[-1][:-8] for f in sorted(glob.glob('data/test/*.parquet')) if 'block' not in f];R=evaluate(n,'.',cs,dev,S,int(sys.argv[3]) if len(sys.argv)>3 else 400);print('EVAL',sys.argv[1],json.dumps({k:[round(v['CER'],2),round(v['exact'],1)] for k,v in R.items()}))
