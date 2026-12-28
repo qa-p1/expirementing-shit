@@ -595,6 +595,18 @@ function handbill(R) {
   return { rows: T, first, last: end, total, sum: S, pieces: Q, fixed: rows_.filter(r => r[7] >= .85 && r[7] < 99).length, loose: rows_.filter(r => r[7] === 99).length, other: total === null && other };
 }
 
+function flatten(S) { // rows of a photo often lean or bend a little: take out the lean and the bend that make the rows sharpest
+  if (S.length < 12) return;
+  const x = S.map(g => (g.x0 + g.x1) / 2), hi = Math.max(...x), lo = Math.min(...x), half = Math.max(1, (hi - lo) / 2), h = med(S.map(g => g.h)), u = x.map(v => (v - (hi + lo) / 2) / half), y = S.map(g => g.cy / h), n = S.length, A = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) if (Math.abs(u[i] - u[j]) > .25 && Math.abs(y[i] - y[j]) < 6.5) A.push([y[i] - y[j], u[i] - u[j], u[i] * u[i] - u[j] * u[j]]);
+  const score = (p, c) => { let q = 0; for (const [dy, du, dq] of A) { const d = (dy - p * du - c * dq) / .16; if (d < 3 && d > -3) q += Math.exp(-d * d); } return 2 * q; };
+  let best = [score(0, 0) * 1.06 + 1, 0, 0]; const go = (P, C) => { for (const p of P) for (const c of C) { const q = score(p, c) * Math.exp(-((p / 1.1) ** 2) - (c / .9) ** 2); if (q > best[0]) best = [q, p, c]; } }, range = (a, b, d) => { const o = []; for (let v = a; v <= b + 1e-9; v += d) o.push(v); return o; };
+  go(range(-2.4, 2.4, .12), range(-.9, .9, .15)); const [, p0, c0] = best; go(range(p0 - .12, p0 + .12, .03), range(c0 - .12, c0 + .12, .04));
+  if (!best[1] && !best[2]) return;
+  S.forEach((g, i) => { g.no = i; }); const key = () => rows(S).map(r => r.map(g => g.no).sort((a, b) => a - b).join()).sort().join(';'), k = key(), V = u.map(v => (best[1] * v + best[2] * v * v) * h); S.forEach((g, i) => { g.cy -= V[i]; });
+  if (key() === k) S.forEach((g, i) => { g.cy += V[i]; }); // the same rows as before: leave the page as it was, or two short notes could swap places
+}
+
 async function scan(im, model) {
   const t0 = performance.now(), turned = b => b.h > 1.6 * b.w, long = B => { const L = B.filter(b => b.w > 2.5 * b.h); return L.length ? L : B; };
   let q = 0, B = await detect(im);
@@ -621,7 +633,7 @@ async function scan(im, model) {
   ignored = D.size; const a = lean(S); if (Math.abs(a) < .0175) break; // the pattern may have fooled the straightening
   im = level(im, a); B = await detect(im);
   }
-  S.forEach(g => unsure.push(...g.un));
+  S.forEach(g => unsure.push(...g.un)); flatten(S);
   let blocks = S.length ? layout(S) : []; const RR = S.length ? rows(S) : [], hb = blocks.some(b => b.type === 'table' && (b.rows.slice(0, 3).flat().join(' ').match(HEADS) || []).length >= 2) ? null : handbill(RR), L = S.length ? rows(S).map(r => r.map(g => g.text).join('  ')) : [];
   if (hb) {
     const q = RR.slice(hb.first, hb.last + 1).flat(), y0 = Math.min(...q.map(g => g.cy - g.h / 2)), y1 = Math.max(...q.map(g => g.cy + g.h / 2)), mid = b => b.y1 === undefined ? b.y + 1 : (b.y + b.y1) / 2;

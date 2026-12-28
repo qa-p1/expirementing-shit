@@ -160,16 +160,16 @@ The phone version gives the same answer as the desktop version on all 180 saved 
 - Value for money: an L4 gives about 30% more training per unit than an A100 for this model.
 
 
-### Straightening the page before sorting text into rows (`flatten()` in `src/minipini.py`)
-On photos taken at an angle, one row of a wide bill could be split over two rows. Rows are now straightened first.
+### Straightening the page before sorting text into rows (`flatten()`)
+On photos taken at an angle, one row of a wide bill could be split over two rows. Rows are now straightened first. If that changes nothing except the order, the page is left as it was.
 
-| Real GST invoices, Mini Pini reader (version 1 weights) | Before (75 bills) | After (101 bills) |
+| Same 101 real GST invoices (202 lines), Mini Pini reader, version 1 weights | Without | With |
 |---|---|---|
-| Item name found | 98% | 99% |
+| Item name found | 99% | 99% |
 | Amount found | 100% | 100% |
-| Name, quantity and amount together in one row | 79% | 88% |
+| Name, quantity and amount together in one row | 80% | 88% |
 
-The two columns are not the same set of bills, so the gain is approximate. The 24 printed test bills and the 120 handwritten ones did not get worse. One stress test on a neat Hindi page got slightly worse (average 1.9% of letters wrong, worst case 5.6%), so this is not in the phone app yet.
+Phone version, Fast reader, 34 of these bills (61 lines): 50 lines complete before, 54 now. Printed test bills (24 of 24 table shapes) and the 120 composed handwritten bills did not get worse. Neat Hindi page in 72 photo variations: 1 of 1,656 lines lost, 1.3% of letters wrong on average.
 
 ### Private exam
 Version 2 is also scored on real shop bills that stay private. They are never stored here, and neither are models trained on them unless the owner agrees. They are split into new bills from known suppliers and suppliers never seen in training. Item names that could only be guessed are not counted; their numbers are, because quantity x rate = amount proves them.

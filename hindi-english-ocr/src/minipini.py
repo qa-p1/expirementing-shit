@@ -127,7 +127,10 @@ def flatten(S):
         for p in P:
             for c in C: q = score(p, c) * np.exp(-((p - a0) / 1.1) ** 2 - (c / .9) ** 2); best = max(best, (q, float(p), float(c)))
     if best[1] or best[2]:
-        for g, v in zip(S, (best[1] * u + best[2] * u * u) * h): g.cy -= v; g.y0 -= v; g.y1 -= v
+        key = lambda: sorted(sorted(map(id, r)) for r in group_rows(S)); n = key(); V = (best[1] * u + best[2] * u * u) * h
+        for g, v in zip(S, V): g.cy -= v; g.y0 -= v; g.y1 -= v
+        if key() == n:                                                       # the same rows as before: leave the page as it was, or two short notes could swap places
+            for g, v in zip(S, V): g.cy += v; g.y0 += v; g.y1 += v
 
 
 def group_rows(S):
