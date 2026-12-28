@@ -128,6 +128,7 @@ def handbill(R):
         fit = []
         for v in low:
             for r, (k, tok, q) in zip(rows, P):
+                if q[0] < .3: continue                                       # this row already multiplies out exactly as read: never touch it
                 a = float(r[6]) + v - S; rt = float(r[5] or 0); raw = [re.sub(r'\D', '', t.translate(HIN).translate(DIG)) for t in tok if re.search(r'\d', t.translate(HIN))]
                 if a <= 0 or edits(show(a), show(float(r[6]))) > 2 and q[0] < 99: continue
                 if rt and a % rt == 0 and any(edits(show(a / rt), t) <= (0 if len(show(a / rt)) < 3 else 1) for t in raw): fit.append((r, show(a / rt), r[5], a))

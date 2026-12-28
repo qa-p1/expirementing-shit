@@ -580,6 +580,7 @@ function handbill(R) {
     const fit = [], near = (v, raw) => { const s = show(v); return raw.some(t => edits(s, t) <= (s.length < 3 ? 0 : 1)); };
     for (const v of low) rows_.forEach((r, i) => {
       const [, tok, q] = P[i], a = +r[6] + v - S, rt = +r[5] || 0, raw = tok.filter(t => num0.test(t)).map(t => dig(t).replace(/\D/g, ''));
+      if (q[0] < .3) return; // this row already multiplies out exactly as read: never touch it
       if (a <= 0 || (edits(show(a), show(+r[6])) > 2 && q[0] < 99)) return;
       if (rt && a % rt === 0 && near(a / rt, raw)) fit.push([r, show(a / rt), r[5], a]); else if (+r[1] && a % +r[1] === 0 && near(a / +r[1], raw)) fit.push([r, r[1], show(a / +r[1]), a]);
     });

@@ -28,3 +28,5 @@ init <All keys matched successfully>
 2500 loss 0.239 kd 0.000 234 img/s 30.2min lr 4.9e-04
 EVAL 2500 {"hx_messy": [5.35, 56.0], "hx_dates": [12.84, 57.1], "hand_hi_clean": [4.19, 81.4], "hx_page_hi": [4.29, 55.9], "hx_page_en": [2.8, 59.4], "print_hi_word": [0.77, 97.4], "hx_number": [1.92, 92.6], "hand_en_wild": [9.01, 36.4], "hx_bill": [3.01, 80.2], "hx_word": [1.72, 93.6], "hx_cells": [1.98, 80.6], "print_wild": [0.0, 100.0], "hand_hi_wild": [9.9, 64.2]}
 2600 loss 0.220 kd 0.000 307 img/s 31.6min lr 4.9e-04
+2700 loss 0.237 kd 0.000 299 img/s 32.8min lr 4.9e-04
+2800 loss 0.242 kd 0.000 211 img/s 34.0min lr 4.8e-04
