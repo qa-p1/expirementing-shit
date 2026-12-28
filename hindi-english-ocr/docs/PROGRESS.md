@@ -212,3 +212,7 @@ A row counts only when quantity, rate and amount stand together in one table row
 New in the logic: a whole row read as one piece, an amount that landed one line lower, bills with one item, amounts ending in -00, a subtotal closing the items (discount, tax and parcel lines after it are not items), two bills on one page, and four-digit design numbers no longer read as sizes. Phone and desktop agree on all 280 saved readings.
 
 Reading each line several times in different sizes and slants and combining the answers gains almost nothing (0 to 1 point), so it is not used.
+
+### Gentle run (L4, 70 minutes, 3.2 units, learning rate 1.5e-4 from the averaged weights)
+Letters wrong in %, version 1 / trial / gentle: Hindi page lines 9.19 / 3.90 / 4.19, English page lines 5.40 / 2.67 / 2.83, bill lines 7.71 / 2.66 / 2.83, numbers 4.87 / 1.43 / 1.70, cells 10.65 / not measured / 1.92, English new writers 8.15 / 8.9 / 8.48, known Hindi hand 3.55 / 4.03 / 3.83, printed Hindi words 0.33 / 0.85 / 0.55.
+Whole private bills (phone size): 69 of 76 rows, 16 of 20 bills completely right. Printed test bills 96.2% of cells, all fields right on 24 of 24. Composed bills 351 of 367 rows, 47 totals proven, 0 wrong. This reader is used from now on; the small Fast reader is being trained from it.

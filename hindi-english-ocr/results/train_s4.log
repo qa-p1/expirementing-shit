@@ -1,0 +1,8 @@
+Loading weights:   0%|          | 0/250 [00:00<?, ?it/s]Loading weights: 100%|██████████| 250/250 [00:00<00:00, 6548.32it/s]
+init <All keys matched successfully>
+Loading weights:   0%|          | 0/269 [00:00<?, ?it/s]Loading weights: 100%|██████████| 269/269 [00:00<00:00, 6072.55it/s]
+136 shards {'print_hi': 3.0, 'font_hi': 0.8, 'print_en': 1.4, 'font_en': 0.8, 'invoice': 1.0, 'mixed': 0.5, 'random': 0.3, 'hand_hi': 4.0, 'hand_en': 7.0, 'gnhk': 2.0, 'ht_hand': 3.2, 'ht_print': 0.5, 'bentham': 1.4, 'receipt': 1.2, 'notes_en': 2.5, 'notes_u': 0.0, 'real_print': 1.2, 'real_print_hi': 1.1, 'scene_hi': 0.05, 'skip': 0.0, 'wild_hi': 7.0, 'wild_u': 0.0, 'short': 0.5, 'page_hi': 4.0, 'page_en': 3.5, 'page_messy': 2.5, 'word_in': 1.5, 'number': 1.5, 'bill': 6.0, 'note_hi': 1.0, 'mybill': 1.5}
+100 loss 2.058 kd 1.625 288 img/s 1.4min lr 1.7e-04
+200 loss 1.063 kd 0.732 391 img/s 2.5min lr 3.5e-04
+300 loss 1.070 kd 0.717 445 img/s 3.6min lr 5.2e-04
+400 loss 1.107 kd 0.740 373 img/s 4.7min lr 7.0e-04

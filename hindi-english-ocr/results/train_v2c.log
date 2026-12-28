@@ -56,3 +56,11 @@ EVAL 4000 {"hx_messy": [5.29, 56.8], "hx_dates": [11.81, 60.8], "hand_hi_clean":
 4900 loss 0.165 kd 0.000 315 img/s 59.7min lr 1.1e-05
 5000 loss 0.177 kd 0.000 301 img/s 60.9min lr 9.1e-06
 EVAL 5000 {"hx_messy": [5.22, 56.6], "hx_dates": [11.9, 60.5], "hand_hi_clean": [3.73, 82.9], "hx_page_hi": [4.21, 56.3], "hx_page_en": [2.84, 58.9], "print_hi_word": [0.55, 98.1], "hx_number": [1.61, 93.6], "hand_en_wild": [8.46, 39.2], "hx_bill": [2.82, 80.7], "hx_word": [1.68, 94.0], "hx_cells": [1.92, 80.7], "print_wild": [0.0, 100.0], "hand_hi_wild": [8.6, 69.8]}
+5100 loss 0.129 kd 0.000 200 img/s 62.3min lr 7.4e-06
+5200 loss 0.122 kd 0.000 352 img/s 63.5min lr 6.2e-06
+5300 loss 0.164 kd 0.000 208 img/s 64.6min lr 5.1e-06
+5400 loss 0.136 kd 0.000 273 img/s 65.8min lr 4.3e-06
+5500 loss 0.138 kd 0.000 332 img/s 67.0min lr 3.7e-06
+5600 loss 0.153 kd 0.000 223 img/s 68.2min lr 3.2e-06
+5700 loss 0.159 kd 0.000 294 img/s 69.4min lr 3.0e-06
+EVAL 5752 {"hx_messy": [5.17, 56.6], "hx_dates": [11.78, 61.0], "hand_hi_clean": [3.83, 82.7], "hx_page_hi": [4.19, 56.4], "hx_page_en": [2.83, 59.7], "print_hi_word": [0.55, 98.1], "hx_number": [1.7, 93.1], "hand_en_wild": [8.48, 38.7], "hx_bill": [2.83, 80.5], "hx_word": [1.75, 93.7], "hx_cells": [1.92, 80.9], "print_wild": [0.0, 100.0], "hand_hi_wild": [8.4, 70.4]}
