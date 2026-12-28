@@ -3,3 +3,28 @@ init <All keys matched successfully>
 136 shards {'print_hi': 3.0, 'font_hi': 0.6, 'print_en': 1.2, 'font_en': 0.6, 'invoice': 1.0, 'mixed': 0.4, 'random': 0.3, 'hand_hi': 5.0, 'hand_en': 9.0, 'gnhk': 2.5, 'ht_hand': 4.0, 'ht_print': 0.4, 'short': 0.5, 'bentham': 1.5, 'receipt': 1.0, 'notes_en': 3.0, 'notes_u': 0.0, 'real_print': 1.0, 'real_print_hi': 1.0, 'scene_hi': 0.05, 'skip': 0.0, 'wild_hi': 9.0, 'wild_u': 0.0, 'page_hi': 4.0, 'page_en': 3.5, 'page_messy': 2.5, 'word_in': 1.5, 'number': 1.3, 'bill': 5.0, 'note_hi': 1.0, 'mybill': 1.3}
 100 loss 0.113 kd 0.000 226 img/s 1.5min lr 2.5e-04
 200 loss 0.146 kd 0.000 235 img/s 2.8min lr 5.0e-04
+300 loss 0.243 kd 0.000 295 img/s 4.0min lr 5.0e-04
+400 loss 0.252 kd 0.000 212 img/s 5.2min lr 5.0e-04
+500 loss 0.190 kd 0.000 321 img/s 6.4min lr 5.0e-04
+600 loss 0.202 kd 0.000 236 img/s 7.6min lr 5.0e-04
+700 loss 0.211 kd 0.000 285 img/s 8.7min lr 5.0e-04
+800 loss 0.216 kd 0.000 235 img/s 9.9min lr 5.0e-04
+900 loss 0.176 kd 0.000 304 img/s 11.1min lr 5.0e-04
+1000 loss 0.176 kd 0.000 303 img/s 12.3min lr 5.0e-04
+1100 loss 0.254 kd 0.000 183 img/s 13.5min lr 5.0e-04
+1200 loss 0.197 kd 0.000 354 img/s 14.7min lr 5.0e-04
+1300 loss 0.179 kd 0.000 218 img/s 15.9min lr 5.0e-04
+1400 loss 0.202 kd 0.000 274 img/s 17.1min lr 5.0e-04
+1500 loss 0.184 kd 0.000 301 img/s 18.3min lr 5.0e-04
+1600 loss 0.224 kd 0.000 234 img/s 19.5min lr 4.9e-04
+1700 loss 0.182 kd 0.000 300 img/s 20.7min lr 4.9e-04
+1800 loss 0.211 kd 0.000 210 img/s 21.8min lr 4.9e-04
+1900 loss 0.205 kd 0.000 338 img/s 23.0min lr 4.9e-04
+2000 loss 0.210 kd 0.000 261 img/s 24.2min lr 4.9e-04
+2100 loss 0.215 kd 0.000 238 img/s 25.4min lr 4.9e-04
+2200 loss 0.175 kd 0.000 327 img/s 26.6min lr 4.9e-04
+2300 loss 0.204 kd 0.000 227 img/s 27.8min lr 4.9e-04
+2400 loss 0.211 kd 0.000 292 img/s 29.0min lr 4.9e-04
+2500 loss 0.239 kd 0.000 234 img/s 30.2min lr 4.9e-04
+EVAL 2500 {"hx_messy": [5.35, 56.0], "hx_dates": [12.84, 57.1], "hand_hi_clean": [4.19, 81.4], "hx_page_hi": [4.29, 55.9], "hx_page_en": [2.8, 59.4], "print_hi_word": [0.77, 97.4], "hx_number": [1.92, 92.6], "hand_en_wild": [9.01, 36.4], "hx_bill": [3.01, 80.2], "hx_word": [1.72, 93.6], "hx_cells": [1.98, 80.6], "print_wild": [0.0, 100.0], "hand_hi_wild": [9.9, 64.2]}
+2600 loss 0.220 kd 0.000 307 img/s 31.6min lr 4.9e-04
