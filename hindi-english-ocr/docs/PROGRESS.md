@@ -102,3 +102,18 @@ A user's phone dropped 2 of 23 lines (10.2% of letters wrong; 1.0% on the lines 
 - `src/stress.py`: 36 blurred, tilted, darkened and compressed variations of the page. Phone version: 3 had lost lines or 5 to 10% wrong before, none after; worst case 9.5% to 2.9%.
 - Other pages (40 English, 40 Hindi) and the bill tests did not change.
 
+## Version 2: new exam and new data (no GPU used so far)
+New sources: ICDAR 2024 handwriting sets of IIIT Hyderabad (3,500 full pages each in Hindi and English by writers from all over India, 85,000 English words) and NIST Special Database 19 (83,502 handwritten numbers, about 3,000 writers; `src/nist.py`).
+
+Version 1 on the first samples of the hard exam (`src/hard.py`), letters wrong / words wrong:
+| | Items | Fast | Mini Pini |
+|---|---|---|---|
+| Full Hindi pages | 24 | 22.5 / 49.7 | 20.4 / 45.6 |
+| Full English pages | 24 | 13.9 / 35.4 | 14.0 / 35.1 |
+| Single English words, Indian writers | 800 | 7.6 / 21.5 | 7.1 / 20.8 |
+| Handwritten numbers | 800 | 3.1 / 14.8 | 3.5 / 16.0 |
+
+- Part of the page errors is the answer sheet's fault: page numbers are not on it, and one sheet belongs to another page.
+- The rest has clear patterns: the Indian cursive r read as n (most common English mistake), and in Hindi त/न, क/फ, ी/ो.
+- 300 pages per language are locked as the exam. The others are cut into labelled lines (`src/pages2lines.py`).
+

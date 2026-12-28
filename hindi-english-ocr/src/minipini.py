@@ -71,7 +71,7 @@ def rotate(im, deg):
 class Seg:
     """one piece of text on the page"""
     def __init__(s, box, text, conf, words):
-        P = box[3]; s.x0, s.x1 = float(P[:, 0].min()), float(P[:, 0].max()); s.y0, s.y1 = float(P[:, 1].min()), float(P[:, 1].max()); s.h = float(min(box[1])); s.cy = box[0][1]; s.text, s.conf, s.words = text, conf, words
+        s.box = box; P = box[3]; s.x0, s.x1 = float(P[:, 0].min()), float(P[:, 0].max()); s.y0, s.y1 = float(P[:, 1].min()), float(P[:, 1].max()); s.h = float(min(box[1])); s.cy = box[0][1]; s.text, s.conf, s.words = text, conf, words
 
 
 def group_rows(S):
