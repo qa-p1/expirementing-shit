@@ -59,7 +59,7 @@ class Reader:
         im = cv2.copyMakeBorder(ink(im), 0, 0, 0, (-w) % 8 + 8, cv2.BORDER_CONSTANT, value=127)
         x = {'x': ((im.astype(np.float32) / 255 - .5) / .5)[None, None]}; n = w // 4 + 1; quick = False
         if s.p:                                        # the small reader goes first: what it is sure about is not read again
-            Q = s.p.run(None, x)[0][0][:n].astype(np.float64) if Q is None else Q; g2, t2, T2, q2 = s.decode(Q); quick = small or bool(q2) and min(q2) >= SURE; s.q = Q
+            Q = s.p.run(None, x)[0][0][:n].astype(np.float64) if Q is None else Q; g2, t2, T2, q2 = s.decode(Q); quick = small or bool(q2) and min(q2) >= SURE and (not s.lex or all(s.lex.word(z) > s.lex.oov for z in t2.split())); s.q = Q; s.n = getattr(s, 'n', 0) + quick
         P = Q if quick else s.s.run(None, x)[0][0][:n].astype(np.float64); g, t, T, q = (g2, t2, T2, q2) if quick else s.decode(P)
         if not g.strip(): return '', 0., []
         W = []
@@ -69,7 +69,7 @@ class Reader:
             if g2.strip() and t2 != t:
                 k = .25 if re.search('[\u0900-\u097f]', g) else .7; L = [np.log(np.maximum(z, 1e-6)) for z in (P, Q)]
                 t = max(dict.fromkeys([t, t2, g, g2]), key=lambda c: likely(L[0], [s.i[a] for a in c]) + k * likely(L[1], [s.i[a] for a in c]) + (1 + k) * .2 * sum(s.lex.word(z) for z in c.split() if s.lex))
-        D = t.split()
+        D = t.split(); E = t2.split() if s.p and not quick else None; s.doubt = {i for i in range(len(W)) if len(D) == len(W) and len(D[i]) > 1 and (W[i][3] < .6 or W[i][3] < .8 and (s.lex and s.lex.word(D[i]) < s.lex.oov or E is not None and (len(E) != len(D) or E[i] != D[i])))}
         if len(D) == len(W):                           # same number of words: keep the positions, take the better spelling
             for w_, d in zip(W, D): w_[0] = d
         elif not s.p: t = g
@@ -465,7 +465,7 @@ class MiniPini:
             for i, b in enumerate(B):
                 if i in gone: continue
                 t, c, w = s.read(crop(im, b), False, odds[i]) if odds else s.read(crop(im, b))
-                if t.strip() and c > .3: S.append(Seg(b, tidy(t), c, w))
+                if t.strip() and c > .3: S.append(Seg(b, tidy(t), c, w)); S[-1].un = [w[i][0] for i in sorted(getattr(s.read, 'doubt', ())) if i < len(w)]
             D = decor(S); S = [g for j, g in enumerate(S) if j not in D]
             if not D: break
             info['pattern_ignored'] = info.get('pattern_ignored', 0) + len(D)
@@ -482,7 +482,7 @@ class MiniPini:
         lines = ['  '.join(g.text for g in r) for r in group_rows(S)]
         F = fields(bl, lines)
         if h: F['items'] = [x for x in F.get('items', []) if x.get('item') or x.get('rate')]; F.pop('total', None); h['total'] and F.update(total=h['sum'], pieces=float(h['rows'][-1][1]))
-        unsure = [w[0] for g in S for w in g.words if w[3] < .45 and len(w[0]) > 1]
+        unsure = [w for g in S for w in getattr(g, 'un', [])]
         return dict(image=im, photo=info, segs=S, blocks=bl, lines=lines, codes=codes, unsure=unsure, fields=F)
 
 

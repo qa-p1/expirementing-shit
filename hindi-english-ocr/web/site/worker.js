@@ -28,7 +28,7 @@ async function bytes(url, label) {
 async function session(name) {
   if (!store[name]) {
     if (name !== 'det') for (const k of Object.keys(store)) if (k !== 'det' && k !== PARTNER[name] && PARTNER[k] !== name) { await store[k].release?.(); delete store[k]; } // only the reader in use (and its partner) stays in memory: phones have little
-    const b = await bytes(name + '.onnx', name === 'det' ? 'line finder' : 'reader');
+    const b = await bytes(name + '.onnx', name === 'det' ? 'line finder' : 'reader ' + name);
     store[name] = await ort.InferenceSession.create(b, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
     if (name !== 'det') lend(name, b);
   }
@@ -313,15 +313,16 @@ async function readStrip(s, model) {
   if (PARTNER[model]) { // the small reader goes first: what it is sure about is not read again
     C = chars.length; T = Math.min(P >> 2, (W >> 2) + 1); q = s.q || (await run(PARTNER[model])).data; e = decode(q, T, C);
   }
-  const quick = e && e.g.trim() && Math.min(...e.wl) >= SURE;
+  const quick = e && e.g.trim() && Math.min(...e.wl) >= SURE && e.text.split(' ').every(w => prior(w) >= -15); // sure, and every word is a known one
   if (quick) { d = e; p = q; } else { const z = await run(model); C = z.dims[2]; T = Math.min(z.dims[1], (W >> 2) + 1); p = z.data; d = decode(p, T, C); }
   let text = d.text; if (!d.g.trim()) return { q: PARTNER[model] ? null : p, text: '', conf: 0, unsure: [] };
   if (e && !quick && e.g.trim() && e.text !== d.text) { // where the two differ, both judge every proposal
     const w = /[\u0900-\u097f]/.test(d.g) ? .25 : .7; let best = -Infinity;
     for (const c of new Set([d.text, e.text, d.g, e.g])) { const v = likely(p, T, C, c) + w * likely(q, T, C, c) + (1 + w) * .2 * c.split(/\s+/).filter(Boolean).reduce((z, k) => z + prior(k), 0); if (v > best) { best = v; text = c; } }
   }
-  const U = text.split(' ');
-  return { q: PARTNER[model] ? null : p, text: fixdate(text.replace(/\s+/g, ' ').trim()), conf: d.conf, unsure: U.length === d.wl.length ? U.filter((w, i) => d.wl[i] < .45 && w.length > 1) : [] };
+  const U = text.split(' '), E = e && !quick ? e.text.split(' ') : null; // a word is doubtful when its letters are, or when the two readers differ or no word list knows it and it was not read clearly
+  const doubt = (w, i) => w.length > 1 && (d.wl[i] < .6 || d.wl[i] < .8 && (prior(w) < -15 || E !== null && (E.length !== U.length || E[i] !== w)));
+  return { q: PARTNER[model] ? null : p, text: fixdate(text.replace(/\s+/g, ' ').trim()), conf: d.conf, unsure: U.length === d.wl.length ? U.filter(doubt) : [] };
 }
 
 /* ---------- layout ---------- */

@@ -343,3 +343,18 @@ On a hard photo (patterned background, 128 found pieces over two passes) Max too
 - **Faint writing** (`ink()`): some faint pencil lines were read as a single dot. When the ink is less than 80 grey steps darker than the paper, the strip is darkened first. Date exam 6.74 to 6.14, others unchanged. The training now also contains faint lines treated the same way.
 - **Bills photographed carelessly**: `WARP=n private/tools/rows.py` tilts (up to 7 degrees), turns the camera and bends the sheet. With Fast alone, rows right 160 to 169 of 178, whole bills 39 to 44 of 50, after three fixes: a printed heading with no numbers under it no longer blocks the bill reader; a single item numbered "1)" that multiplies out exactly is accepted; a stray mark after the amount is ignored. A table may also bridge up to four short rows. No bill was invented on 120 ordinary pages.
 - **A mistake in the mix, found at step 24,000**: 390,000 new lines (squeezed dates, shop lines, capitals) had been filed as kind "date", which left the 36,000 real date lines 1% of the training instead of 15%. The date exam rose from 7.5 to 8.5. They now have shares of their own.
+
+### Shrinking without loss (all int8 files so far had cost accuracy)
+The int8 files used until now (static quantisation of weights and activations) made clearly more mistakes than the full model: on 400 lines each, bill 1.78 to 2.01, messy 4.51 to 4.66, Hindi pages 3.50 to 3.69, dates 6.21 to 6.75. `src/shrink.py` keeps every weight as an 8-bit number with one 16-bit scale for every 32 neighbours, small layers in 16 bit, and turns them back into full precision when the model loads (plain ONNX nodes that every runtime folds at load time).
+| | size | bill | messy | Hindi pages | dates |
+|---|---|---|---|---|---|
+| Max, full precision | 96.6 MB | 1.78 | 4.51 | 3.50 | 6.21 |
+| Max, new way | 26.2 MB | 1.78 | 4.47 | 3.52 | 6.21 |
+| Max, old int8 | 25.5 MB | 2.01 | 4.66 | 3.69 | 6.75 |
+| Fast, full precision | 12.2 MB | 3.19 | 5.62 | 4.04 | 9.94 |
+| Fast, new way | 3.4 MB | 3.16 | 5.61 | 4.04 | 9.98 |
+| Fast, old int8 | 4.1 MB | 3.31 | 5.47 | 4.07 | 10.70 |
+
+It is a little slower in the browser (Mini Pini 5.9 to 8.4 s on a 50-piece bill on a slow server core).
+
+**Doubtful words**: the app marked words whose weakest letter was under 45%, which caught 12% of the wrong words. Now also words where the two readers differ, or that no word list knows, when read under 80%: 8% of the words are marked, about half of the marks are right, and they catch 48% of the mistakes on bill lines.
