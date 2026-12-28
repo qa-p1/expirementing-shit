@@ -1,0 +1,2 @@
+# waitstart.sh NEW OLD : until run NEW has its first loss line; prints OLD's last scores
+for i in $(seq 110); do sleep 35; o=$(bash colab/cb.sh big "tail -n 1 /content/$1/log.txt; grep EVAL /content/$2/log.txt | tail -n 5 | cut -c1-230" 25 2>/dev/null); echo "$o" | grep -qE "^[0-9]+ loss" && { echo "$o"; break; }; done; date +%T; bash colab/cb.sh big "tail -n 2 /content/$1/log.txt | cut -c1-200; tail -n 1 /content/vmguard.log" 25
