@@ -1,0 +1,63 @@
+Loading weights:   0%|          | 0/250 [00:00<?, ?it/s]Loading weights: 100%|██████████| 250/250 [00:00<00:00, 2969.28it/s]
+init <All keys matched successfully>
+Loading weights:   0%|          | 0/269 [00:00<?, ?it/s]Loading weights: 100%|██████████| 269/269 [00:00<00:00, 6166.88it/s]
+109 shards {'print_hi': 1.8, 'font_hi': 0.8, 'print_en': 1.3, 'font_en': 0.9, 'invoice': 1.0, 'mixed': 0.5, 'random': 0.3, 'hand_hi': 2.5, 'hand_en': 5.0, 'cam_en': 1.8, 'bentham': 1.6, 'receipt': 1.2, 'notes_en': 2.0, 'notes_u': 2.5, 'real_print': 1.3, 'real_print_hi': 0.6, 'scene_hi': 0.05, 'skip': 0.0, 'wild_hi': 4.0, 'wild_u': 3.0}
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+100 loss 4.192 kd 3.686 831 img/s 0.6min lr 2.2e-04
+200 loss 1.868 kd 1.440 1600 img/s 0.9min lr 4.4e-04
+300 loss 1.534 kd 1.195 1636 img/s 1.2min lr 6.6e-04
+400 loss 1.340 kd 1.031 1886 img/s 1.5min lr 8.8e-04
+500 loss 1.409 kd 1.100 1782 img/s 1.7min lr 1.1e-03
+600 loss 1.376 kd 1.063 1720 img/s 2.0min lr 1.1e-03
+700 loss 1.322 kd 1.011 1630 img/s 2.3min lr 1.1e-03
+800 loss 1.530 kd 1.218 1580 img/s 2.6min lr 1.1e-03
+900 loss 1.219 kd 0.931 1914 img/s 2.8min lr 1.1e-03
+1000 loss 1.185 kd 0.919 1795 img/s 3.1min lr 1.1e-03
+1100 loss 1.160 kd 0.897 2121 img/s 3.4min lr 1.1e-03
+1200 loss 1.167 kd 0.890 2311 img/s 3.6min lr 1.1e-03
+1300 loss 1.228 kd 0.958 1847 img/s 3.9min lr 1.1e-03
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+skip shard bent_train_batch2_0 ValueError
+skip shard bent_train_batch2_1 ValueError
+1400 loss 1.176 kd 0.908 1756 img/s 4.2min lr 1.1e-03
+1500 loss 1.078 kd 0.835 1977 img/s 4.4min lr 1.1e-03
+1600 loss 1.122 kd 0.872 1827 img/s 4.7min lr 1.1e-03
+1700 loss 1.097 kd 0.847 1780 img/s 4.9min lr 1.1e-03
+1800 loss 1.111 kd 0.866 1931 img/s 5.2min lr 1.1e-03
+1900 loss 1.143 kd 0.898 1767 img/s 5.5min lr 1.1e-03

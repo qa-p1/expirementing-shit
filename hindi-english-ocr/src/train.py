@@ -8,7 +8,7 @@ def charset(root='.'): return open(f'{root}/data/charset.txt',encoding='utf8').r
 class Net(nn.Module):
     def __init__(s,hf,n):
         super().__init__(); from transformers import AutoConfig,AutoModelForTextRecognition as M
-        m=M.from_pretrained(hf) if os.path.exists(hf+'/model.safetensors') else M.from_config(AutoConfig.from_pretrained(hf)); s.bb=m.model.backbone; s.enc=m.head.encoder; s.fc=nn.Linear(m.config.hidden_size,n); s.drop=nn.Dropout(.1)
+        m=M.from_pretrained(hf) if os.path.exists(hf+'/model.safetensors') else M.from_config(AutoConfig.from_pretrained(hf)); s.bb=m.model.backbone; s.enc=m.head.encoder; s.fc=nn.Linear(m.config.hidden_size,n); s.drop=nn.Dropout(.15)
         nn.init.normal_(s.fc.weight,std=.02); nn.init.zeros_(s.fc.bias)
     def forward(s,x):
         if x.shape[1]==1: x=x.expand(-1,3,-1,-1)
@@ -24,15 +24,18 @@ class Data(torch.utils.data.IterableDataset):
     def run(s,fs,r):
         n=0; T=time.time(); R=[]
         for f in fs:
-            try: q=Reader(f); assert len(q.t)==len(q.k); q.img(len(q.t)-1); R.append(q)
+            try: q=Reader(f); q.path=f; assert len(q.t)==len(q.k); q.img(len(q.t)-1); R.append(q)
             except Exception as e: print('skip shard',f.split('/')[-1],type(e).__name__,flush=True)
-        by={}
+        by={}; CUT.clear()
+        for q in R:
+            c=getattr(q,'path','')+'.cut.json'
+            if os.path.exists(c): CUT[id(q)]=json.load(open(c))
         for j,q in enumerate(R):
             k=np.array(q.k); 
             for kk in set(q.k): by.setdefault(kk,[]).append((j,np.where(k==kk)[0]))
         ks=[k for k in by if s.mix.get(k,1)>0]; wt=[s.mix.get(k,1.) for k in ks]; fl={k:([j for j,_ in by[k]],[len(i) for _,i in by[k]],{j:i for j,i in by[k]}) for k in ks}; buf={}
         while not (isinstance(s.f,str) and time.time()-T>240):
-            k=r.choices(ks,wt)[0]; J,N,I=fl[k]; j=r.choices(J,N)[0]; i=int(I[j][r.randrange(len(I[j]))]); im=R[j].img(i); t=R[j].t[i]; im,t=join(r,R[j],i,im,t) if k=='wild_hi' and r.random()<.35 else (im,t); im=aug(r,im); w=im.shape[1]
+            k=r.choices(ks,wt)[0]; J,N,I=fl[k]; j=r.choices(J,N)[0]; i=int(I[j][r.randrange(len(I[j]))]); im=R[j].img(i); t=R[j].t[i]; im,t=join(r,R[j],i,im,t) if k in('wild_hi','hand_hi') and r.random()<.35 else recombine(r,R[j],i,im,t) if CUT.get(id(R[j])) and r.random()<.45 else (im,t); im=augh(r,im) if k in HANDS and r.random()<.8 else im; im=aug(r,im); w=im.shape[1]
             if w//4<len(t)+sum(a==b for a,b in zip(t,t[1:]))+1: im=cv2.resize(im,(int((len(t)*1.25+4)*4),48)); w=im.shape[1]
             if w>1600: continue
             b=(w+63)//64*64 if w<=512 else (w+127)//128*128; L=buf.setdefault(b,[]); L.append((im,t))
@@ -46,7 +49,7 @@ def join(r,R,i,im,t):
     for j in range(i+1,min(i+12,len(R.t))):
         if len(I)>=m or sum(x.shape[1] for x in I)>1100: break
         q=R.img(j); 
-        if abs(float(np.median(q))-float(np.median(im)))>30 or R.k[j]!='wild_hi': continue
+        if abs(float(np.median(q))-float(np.median(im)))>30 or R.k[j]!=R.k[i]: continue
         if r.random()<.6:
             c=r.uniform(.78,1.); h=int(48*c); w=max(8,int(q.shape[1]*c)); z=np.full((48,w),int(np.percentile(q,75)),np.uint8); y=r.randint(0,48-h); z[y:y+h]=cv2.resize(q,(w,h),interpolation=cv2.INTER_AREA); q=z
         I.append(q); T.append(R.t[j])
@@ -55,6 +58,53 @@ def join(r,R,i,im,t):
         if n: a,b=I[n-1][:,-3:].astype(np.float32),q[:,:3].astype(np.float32); g=r.randint(5,22); f=np.linspace(0,1,g)[None]; o.append(np.clip(np.percentile(a,70)*(1-f)+np.percentile(b,70)*f+np.random.normal(0,2,(48,g)),0,255).astype(np.uint8))
         o.append(q)
     return np.concatenate(o,1),' '.join(T)
+CUT={}; HANDS={'hand_en','gnhk','hand_hi','cam_en','bentham','notes_en','notes_u','wild_hi','wild_u'}
+def recombine(r,R,i,im,t):
+    """new line from words of this line and its neighbours (mostly the same writer), so sentences cannot be learned by heart"""
+    C=CUT[id(R)]; I=[]; T=[]; W=0; m=r.randint(2,5); med=float(np.median(im))
+    for n in range(m*3):
+        if len(I)>=m or W>900: break
+        j=i if not I else min(len(R.t)-1,max(0,i+r.randint(-12,12))); c=C[j]
+        if c is None or R.k[j]!=R.k[i]: 
+            if not I: return im,t
+            continue
+        q=im if j==i else R.img(j)
+        if abs(float(np.median(q))-med)>35: continue
+        w=R.t[j].split(' '); e=[0]+c+[q.shape[1]]
+        if len(w)!=len(e)-1: 
+            if not I: return im,t
+            continue
+        a=r.randrange(len(w)); b=min(len(w),a+r.randint(1,4)); q=q[:,e[a]:e[b]]
+        if q.shape[1]<8: continue
+        I.append(q); T.append(' '.join(w[a:b])); W+=q.shape[1]
+    if not I: return im,t
+    o=[]
+    for n,q in enumerate(I):
+        if n: a,b=I[n-1][:,-2:].astype(np.float32),q[:,:2].astype(np.float32); g=r.randint(1,14); f=np.linspace(0,1,g)[None]; o.append(np.clip(np.percentile(a,70)*(1-f)+np.percentile(b,70)*f+np.random.normal(0,2,(48,g)),0,255).astype(np.uint8))
+        o.append(q)
+    return np.concatenate(o,1),' '.join(T)
+def smooth(n,k,amp):
+    """a gently wandering curve"""
+    return cv2.resize(np.random.normal(0,amp,(1,k)).astype(np.float32),(n,1),interpolation=cv2.INTER_CUBIC)[0]
+def augh(r,im):
+    """handwriting varies far more than print: slant, wobbling baseline and size, uneven letter width, pen thickness, low resolution, shadows, ruled lines, hidden bits"""
+    h,w=im.shape; bg=int(np.percentile(im,75)); k=max(3,w//70)
+    if r.random()<.75:
+        sh=r.gauss(0,.28); sh=max(-.75,min(.75,sh)); p=int(abs(sh)*h/2)+2; W=w+2*p; X,Y=np.meshgrid(np.arange(W,dtype=np.float32)-p,np.arange(h,dtype=np.float32)); mid=h/2
+        X=X+(Y-mid)*sh+smooth(W,max(3,W//40),r.uniform(0,5))[None]
+        Y=mid+(Y-mid)*(1+np.clip(smooth(W,k,r.uniform(0,.12)),-.3,.3))[None]*r.uniform(.95,1.12)+smooth(W,k,r.uniform(0,2.2))[None]+(np.arange(W)-W/2)[None]*r.gauss(0,1.5)/W
+        if r.random()<.35: d=cv2.GaussianBlur(np.random.uniform(-1,1,(h,W)).astype(np.float32),(0,0),5)*r.uniform(5,18); e=cv2.GaussianBlur(np.random.uniform(-1,1,(h,W)).astype(np.float32),(0,0),5)*r.uniform(5,14); X=X+d; Y=Y+e
+        im=cv2.remap(im,X.astype(np.float32),Y.astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE); w=W
+    if r.random()<.35:      # pen thickness
+        n=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(3,3)); f=(cv2.erode if r.random()<.6 else cv2.dilate)(im,n); a=r.uniform(.3,1.); im=cv2.addWeighted(f,a,im,1-a,0)
+    if r.random()<.2: q=r.uniform(.35,.75); im=cv2.resize(cv2.resize(im,(max(6,int(w*q)),max(16,int(h*q))),interpolation=cv2.INTER_AREA),(w,h),interpolation=cv2.INTER_LINEAR)
+    if r.random()<.3: z=np.float32(im)+smooth(w,4,r.uniform(5,25))[None]+np.linspace(-1,1,h,dtype=np.float32)[:,None]*r.uniform(-15,15); im=np.clip(z,0,255).astype(np.uint8)
+    if r.random()<.12:      # ruled paper
+        im=im.copy(); y=r.randint(2,h-3); c=max(0,bg-r.randint(25,90)); s=r.uniform(-2,2); cv2.line(im,(0,int(y)),(w,int(y+s)),c,1,cv2.LINE_AA)
+    if r.random()<.35:      # small hidden bits: read from context and shape together
+        im=im.copy()
+        for _ in range(r.randint(1,max(1,min(6,w//80)))): a,b=r.randint(4,14),r.randint(6,22); x,y=r.randint(0,max(0,w-a)),r.randint(0,h-b); im[y:y+b,x:x+a]=bg
+    return im
 def aug(r,im):
     h,w=im.shape
     if r.random()<.5: im=cv2.resize(im,(max(8,int(w*r.uniform(.75,1.3))),h),interpolation=cv2.INTER_LINEAR); w=im.shape[1]

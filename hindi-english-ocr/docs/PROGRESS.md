@@ -60,3 +60,15 @@ A web page that does the whole job on the device: line finding, reading, diction
 - Photos taken at an angle: the browser version works out the slope of the text lines across the page instead of looking for paper edges.
 - Not in the browser version yet: tick boxes, QR codes, PDF and Excel files.
 - The engine (`onnxruntime-web` 1.31.1) and the model files are not in this folder; copy them next to `index.html`.
+
+## Round 2 of the big model, and why English got stuck
+Without dictionary, letters wrong / items exactly right:
+| | Messy Hindi | Neater Hindi | Printed Hindi | English handwriting |
+|---|---|---|---|---|
+| Round 1 | 9.2 / 66.7 | 3.8 / 82.6 | 0.9 / 96.7 | 9.2 / 34.9 |
+| Round 2 | **7.5 / 72.3** | 3.9 / 81.5 | 1.2 / 95.9 | 8.9 / 35.0 |
+
+- Averaging the weights of both rounds did not help.
+- English: 0.1% of letters wrong on lines it trained on, about 8% on new writers. It learned its small sets by heart (5,882 GNHK lines, shown about 60 times per round).
+- Round 3 answers that with `augh()` (slant, wobble, pen thickness, low resolution, shadows, ruled lines, hidden bits) and `recombine()` (lines rebuilt from words of neighbouring lines; word positions come from the model itself, `src/cuts.py`).
+
