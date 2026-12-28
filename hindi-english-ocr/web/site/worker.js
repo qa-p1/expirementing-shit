@@ -495,12 +495,12 @@ function lean(S) { // the tilt at which the pieces fall into the clearest rows
 // handwritten shop bills without printed columns (same as src/handbill.py): quantity x rate = amount shows which number is which.
 // A number is only corrected when the others prove it, and a total is only called right when it matches
 const DIG = { o: '0', O: '0', D: '0', Q: '0', l: '1', I: '1', i: '1', '|': '1', a: '3', y: '4', s: '5', S: '5', b: '6', g: '9', z: '2', Z: '2', B: '8', T: '7' }, dig = t => t.replace(/./gu, c => DIG[c] || c), hin = t => t.replace(/[०-९]/g, c => String(c.charCodeAt(0) - 0x966));
-const UNIT = { pc: 'Pc', pcs: 'Pcs', kg: 'Kg', mtr: 'Mtr', mt: 'Mtr', ltr: 'Ltr', doz: 'Doz', dz: 'Doz', box: 'Box', set: 'Set', nos: 'Nos', pkt: 'Pkt', bag: 'Bag', gm: 'Gm' };
+const UNIT = { p: 'P', pc: 'Pc', pcs: 'Pcs', kg: 'Kg', mtr: 'Mtr', mt: 'Mtr', ltr: 'Ltr', doz: 'Doz', dz: 'Doz', box: 'Box', set: 'Set', nos: 'Nos', pkt: 'Pkt', bag: 'Bag', gm: 'Gm' };
 const HEADS = /\b(qty|quantity|rate|price|amount|amt|particulars?|description|item|hsn|total)\b|मात्रा|दर|राशि|विवरण|मूल्य|रकम/gi, bare = t => t.replace(/[^\p{L}\p{N}_]/gu, ''), num0 = /\d/;
 function value(t) {
   t = hin(t.trim()).replace(/^(rs\.?|₹)\s*/i, '').replace(/\s*(?<=\d)(\/-|\/=|-\/|=|[1l|]-|\/|-)$/, '');
   const L = (t.match(/\p{L}/gu) || []).length; if (num0.test(t) && L && (t.match(/\d/g) || []).length >= 2 * L) t = dig(t);
-  if (/\d[.=]\s?00$/.test(t)) t = t.replace(/[.=]\s?00$/, '');
+  if (/\d\s?[.=\-–]\s?00$/.test(t)) t = t.replace(/\s?[.=\-–]\s?00$/, '');
   if (/^\d{1,3}([.,]\d{2,3})*[.,]\d{3}$/.test(t)) return +t.replace(/\D/g, '');
   t = t.replace(/,/g, ''); return /^\d{1,9}(\.\d{1,2})?$/.test(t) ? +t : null;
 }
@@ -508,6 +508,7 @@ const show = v => v === Math.trunc(v) ? String(v) : v.toFixed(2);
 function size(t) {
   const C = '[\\p{L}\\p{N}_]', m = t.match(new RegExp(`^(${C}{2})\\s*[/\\-–xX×|]\\s*(${C}{2})$`, 'u')), c = m ? [m[1], m[2]] : new RegExp(`^${C}{4}$`, 'u').test(t) ? [t.slice(0, 2), t.slice(2)] : new RegExp(`^${C}{2}[1lI7]${C}{2}$`, 'u').test(t) ? [t.slice(0, 2), t.slice(3)] : null;
   if (!c) return null; const [a, b] = c.map(dig);
+  if (!m && t.length === 4 && (!/^\d+$/.test(a + b) || a % 2 || b % 2)) return null; // 4753 is a design number, 2832 a size
   return /^\d+$/.test(a) && /^\d+$/.test(b) && +a >= 14 && +a < +b && +b <= 60 && b - a <= 14 ? a + '/' + b : null;
 }
 function solve(tok, amount) { // [cost, quantity, rate, amount, where quantity, where rate]
@@ -556,15 +557,32 @@ function guess(tok, a) { // a row whose sum does not work out is still shown, as
   return [99, v[q], r > q ? v[r] : null, a, [q, q], r > q ? [r, r] : [-1, -2]];
 }
 function handbill(R) {
-  let P = []; const open_ = [], txt = r => r.map(g => g.text).join(' '), words_ = r => hin(txt(r)).replace(/(?<![\p{L}\p{N}_/])(\d[\doO]{0,3})(pcs?|kgs?|mtr?|ltr|doz|dz|box|set|nos|pkt|bag|gm)(?!\p{L})/giu, '$1 $2 ').replace(/(\p{L}{2,})(\d{2,})(?=\s|$)/gu, '$1 $2').split(/\s+/).filter(Boolean);
+  let P = []; const open_ = [], txt = r => r.map(g => g.text).join(' '), words_ = r => hin(txt(r)).replace(/(?<![\p{L}\p{N}_/])(\d[\doO]{0,3})(pcs?|p|kgs?|mtr?|ltr|doz|dz|box|set|nos|pkt|bag|gm)(?!\p{L})/giu, '$1 $2 ').replace(/(\p{L}{2,})(\d{2,})(?=\s|$)/gu, '$1 $2').split(/\s+/).filter(Boolean);
+  let skip = -1; const join = new Map(), one = [], parts = r => txt(r).split(/\s+/).filter(Boolean);
   R.forEach((r, k) => {
-    if (r.length < 2) return; const end = r[r.length - 1].text, last = value(end) !== null, t = words_(r), am = last ? end : t[t.length - 1], s = bestOf(t);
-    if (s) P.push([k, s[0], s[1]]); else { const tok = last ? words_(r.slice(0, -1)) : t.slice(0, -1); if ((value(am) || 0) >= 100 && tok.length >= 2) open_.push([k, tok, guess(tok, value(am))]); }
+    if (!r.length || k === skip) return; const t = words_(r); if (t.length < 2) return;
+    const end = r[r.length - 1].text, last = value(end) !== null, am = last ? end : t[t.length - 1]; let s = bestOf(t);
+    if (k + 1 < R.length && (!s || s[1][0] >= .3) && t.length >= 3 && words_(R[k + 1]).length <= 3) { // the amount was written a little lower and landed in a row of its own
+      const u = bestOf([...t, ...words_(R[k + 1])]); if (u && u[1][0] < .3 && u[1][3] >= 100) { s = u; skip = k + 1; join.set(k, k + 1); }
+    }
+    if (r.length < 2 && !join.has(k) && !(s && s[1][0] < 1.3 && t.length >= 4)) return; // a whole row in one piece must work out by itself
+    if (s) { P.push([k, s[0], s[1]]); one.push(value(am)); } else { const tok = last ? words_(r.slice(0, -1)) : t.slice(0, -1); if ((value(am) || 0) >= 100 && tok.length >= 2) open_.push([k, tok, guess(tok, value(am))]); }
   });
-  if (P.length < 2) return null;
-  const first = P[0][0], stop0 = P[P.length - 1][0], cand = R.slice(first, stop0 + 1).filter(r => r.length >= 2 && (value(r[r.length - 1].text) || 0) >= 100 && txt(r).split(/\s+/).filter(Boolean).length >= 3).length;
+  while (P.length > 1 && one[one.length - 1] && Math.abs(one[one.length - 1] - P.slice(0, -1).reduce((a, p) => a + p[2][3], 0)) < .01) { P.pop(); one.pop(); } // this is the total line, not an item
+  if (!P.length) return null;
+  const first = P[0][0], stopP = P[P.length - 1][0], cand = R.slice(first, stopP + 1).filter(r => r.length >= 2 && (value(r[r.length - 1].text) || 0) >= 100 && parts(r).length >= 3).length;
   if (P.length < .6 * cand) return null;
-  P = [...P, ...open_.filter(o => o[0] > first && o[0] < stop0)].sort((a, b) => a[0] - b[0]);
+  if (P.length === 1) { // one item only: it must work out exactly and its amount must be written again below as the total
+    const a = P[0][2][3], e = join.has(first) ? join.get(first) : first; if (P[0][2][0] >= .3 || a < 100 || !R.slice(e + 1).some(r => parts(r).some(w => value(w) === a))) return null;
+  }
+  P = [...P, ...open_.filter(o => o[0] > first && o[0] < stopP)].sort((a, b) => a[0] - b[0]);
+  let done = [], cur = [], shut = null; const at = new Map(P.map(p => [p[0], p])), used = new Set(join.values());
+  for (let k = first; k < Math.min(R.length, stopP + 7); k++) { // items end where their written sum stands; discounts, tax and parcel lines follow it, or a second bill on the same page
+    if (used.has(k)) continue; const t = cur.reduce((a, p) => a + p[2][3], 0);
+    if (cur.length > 1 && [...parts(R[k]), ...R[k].map(g => g.text)].some(w => value(w) === t)) { done = [...done, ...cur]; cur = []; shut = k; } else if (at.has(k)) cur.push(at.get(k));
+  }
+  const closed = done.length > 0; if (closed) P = done;
+  const lastP = P[P.length - 1][0], stop0 = join.has(lastP) ? join.get(lastP) : lastP;
   const rows_ = P.map(([, tok, [c, q, rt, a, x, y]], n) => {
     let sz = '', un = ''; const it = [];
     tok.forEach((w, i) => {
@@ -576,7 +594,7 @@ function handbill(R) {
   });
   const add = k => rows_.reduce((a, r) => a + (+r[k] || 0), 0), top = Math.max(...rows_.map(r => +r[6])); let S = add(6), last = stop0;
   const low = R.slice(last + 1, last + 5).flat().map(g => value(g.text)).filter(v => v && v >= top);
-  if (low.length && !low.includes(S) && !low.some(v => v * 10 === S)) { // the written total disagrees: is there exactly one row whose change makes everything fit?
+  if (!closed && low.length && !low.includes(S) && !low.some(v => v * 10 === S)) { // the written total disagrees: is there exactly one row whose change makes everything fit?
     const fit = [], near = (v, raw) => { const s = show(v); return raw.some(t => edits(s, t) <= (s.length < 3 ? 0 : 1)); };
     for (const v of low) rows_.forEach((r, i) => {
       const [, tok, q] = P[i], a = +r[6] + v - S, rt = +r[5] || 0, raw = tok.filter(t => num0.test(t)).map(t => dig(t).replace(/\D/g, ''));
@@ -586,9 +604,9 @@ function handbill(R) {
     });
     if (fit.length === 1) { const [r, q, rt, a] = fit[0]; r[1] = q; r[5] = rt; r[6] = show(a); r[7] = 1; S = add(6); }
   }
-  const Q = add(1); let total = null, other = false, end = last;
-  for (let k = last + 1; k < Math.min(R.length, last + 5); k++) for (const g of R[k]) {
-    const v = value(g.text); if (!v) continue; const e = edits(show(v), show(S));
+  const Q = add(1); let total = closed ? S : null, other = false, end = closed ? shut : last; const from = end;
+  for (let k = from + 1; k < Math.min(R.length, from + 5); k++) for (const w of [...R[k].map(g => g.text), ...R[k].map(g => g.text.trim()).filter(t => t.includes(' ')).map(t => t.split(/\s+/).pop())]) {
+    const v = value(w); if (!v) continue; const e = edits(show(v), show(S));
     if (v === S || v * 10 === S || (e <= 1 && show(S).length >= 5 && rows_.every(r => r[7] < .85))) { total = S; end = Math.max(end, k); }
     else if (e <= 2 && show(S).length >= 4) { end = Math.max(end, k); other = true; } else if (Math.abs(v - Q) < .01) end = Math.max(end, k); else if (v > top) other = true;
   }

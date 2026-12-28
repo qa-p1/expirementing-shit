@@ -14,3 +14,45 @@ init <All keys matched successfully>
 EVAL 1000 {"hx_messy": [5.4, 56.6], "hx_dates": [12.63, 59.7], "hand_hi_clean": [3.83, 83.0], "hx_page_hi": [4.41, 54.3], "hx_page_en": [2.96, 58.3], "print_hi_word": [0.6, 97.9], "hx_number": [1.67, 93.1], "hand_en_wild": [8.46, 39.1], "hx_bill": [3.18, 78.4], "hx_word": [1.65, 94.1], "hx_cells": [2.18, 78.3], "print_wild": [0.0, 100.0], "hand_hi_wild": [8.1, 71.1]}
 1100 loss 0.192 kd 0.000 198 img/s 13.8min lr 1.4e-04
 1200 loss 0.135 kd 0.000 350 img/s 15.0min lr 1.3e-04
+1300 loss 0.167 kd 0.000 226 img/s 16.2min lr 1.3e-04
+1400 loss 0.187 kd 0.000 252 img/s 17.4min lr 1.3e-04
+1500 loss 0.135 kd 0.000 325 img/s 18.5min lr 1.3e-04
+1600 loss 0.145 kd 0.000 238 img/s 19.7min lr 1.2e-04
+1700 loss 0.165 kd 0.000 287 img/s 20.9min lr 1.2e-04
+1800 loss 0.179 kd 0.000 242 img/s 22.1min lr 1.2e-04
+1900 loss 0.134 kd 0.000 303 img/s 23.3min lr 1.1e-04
+2000 loss 0.170 kd 0.000 286 img/s 24.5min lr 1.1e-04
+EVAL 2000 {"hx_messy": [5.41, 56.0], "hx_dates": [12.16, 60.3], "hand_hi_clean": [3.75, 83.1], "hx_page_hi": [4.32, 55.4], "hx_page_en": [2.9, 58.4], "print_hi_word": [0.71, 97.5], "hx_number": [1.61, 93.3], "hand_en_wild": [8.54, 38.0], "hx_bill": [3.04, 79.9], "hx_word": [1.61, 94.1], "hx_cells": [1.96, 80.7], "print_wild": [0.0, 100.0], "hand_hi_wild": [8.6, 68.6]}
+2100 loss 0.193 kd 0.000 209 img/s 25.9min lr 1.1e-04
+2200 loss 0.166 kd 0.000 349 img/s 27.1min lr 1.0e-04
+2300 loss 0.165 kd 0.000 222 img/s 28.3min lr 9.8e-05
+2400 loss 0.134 kd 0.000 262 img/s 29.5min lr 9.5e-05
+2500 loss 0.149 kd 0.000 327 img/s 30.7min lr 9.1e-05
+2600 loss 0.123 kd 0.000 231 img/s 31.9min lr 8.7e-05
+2700 loss 0.152 kd 0.000 294 img/s 33.0min lr 8.3e-05
+2800 loss 0.151 kd 0.000 251 img/s 34.2min lr 7.9e-05
+2900 loss 0.136 kd 0.000 294 img/s 35.4min lr 7.5e-05
+3000 loss 0.140 kd 0.000 287 img/s 36.6min lr 7.1e-05
+EVAL 3000 {"hx_messy": [5.31, 55.4], "hx_dates": [12.41, 59.3], "hand_hi_clean": [3.81, 82.7], "hx_page_hi": [4.23, 57.0], "hx_page_en": [2.86, 59.3], "print_hi_word": [0.63, 97.9], "hx_number": [1.55, 93.9], "hand_en_wild": [8.49, 38.2], "hx_bill": [3.01, 79.4], "hx_word": [1.72, 93.9], "hx_cells": [1.94, 81.0], "print_wild": [0.0, 100.0], "hand_hi_wild": [8.2, 71.7]}
+3100 loss 0.177 kd 0.000 216 img/s 38.0min lr 6.7e-05
+3200 loss 0.137 kd 0.000 349 img/s 39.2min lr 6.3e-05
+3300 loss 0.153 kd 0.000 220 img/s 40.4min lr 5.9e-05
+3400 loss 0.133 kd 0.000 264 img/s 41.6min lr 5.5e-05
+3500 loss 0.172 kd 0.000 331 img/s 42.8min lr 5.1e-05
+3600 loss 0.135 kd 0.000 227 img/s 44.0min lr 4.8e-05
+3700 loss 0.143 kd 0.000 295 img/s 45.2min lr 4.4e-05
+3800 loss 0.148 kd 0.000 238 img/s 46.3min lr 4.1e-05
+3900 loss 0.133 kd 0.000 305 img/s 47.5min lr 3.7e-05
+4000 loss 0.162 kd 0.000 281 img/s 48.7min lr 3.4e-05
+EVAL 4000 {"hx_messy": [5.29, 56.8], "hx_dates": [11.81, 60.8], "hand_hi_clean": [3.71, 82.8], "hx_page_hi": [4.2, 56.1], "hx_page_en": [2.88, 58.7], "print_hi_word": [0.6, 97.9], "hx_number": [1.67, 93.3], "hand_en_wild": [8.47, 39.0], "hx_bill": [2.79, 80.8], "hx_word": [1.72, 93.9], "hx_cells": [1.99, 80.7], "print_wild": [0.0, 100.0], "hand_hi_wild": [8.9, 68.6]}
+4100 loss 0.176 kd 0.000 213 img/s 50.1min lr 3.0e-05
+4200 loss 0.120 kd 0.000 342 img/s 51.3min lr 2.7e-05
+4300 loss 0.162 kd 0.000 221 img/s 52.5min lr 2.4e-05
+4400 loss 0.159 kd 0.000 274 img/s 53.7min lr 2.2e-05
+4500 loss 0.163 kd 0.000 326 img/s 54.9min lr 1.9e-05
+4600 loss 0.177 kd 0.000 235 img/s 56.1min lr 1.7e-05
+4700 loss 0.161 kd 0.000 282 img/s 57.3min lr 1.5e-05
+4800 loss 0.154 kd 0.000 228 img/s 58.5min lr 1.3e-05
+4900 loss 0.165 kd 0.000 315 img/s 59.7min lr 1.1e-05
+5000 loss 0.177 kd 0.000 301 img/s 60.9min lr 9.1e-06
+EVAL 5000 {"hx_messy": [5.22, 56.6], "hx_dates": [11.9, 60.5], "hand_hi_clean": [3.73, 82.9], "hx_page_hi": [4.21, 56.3], "hx_page_en": [2.84, 58.9], "print_hi_word": [0.55, 98.1], "hx_number": [1.61, 93.6], "hand_en_wild": [8.46, 39.2], "hx_bill": [2.82, 80.7], "hx_word": [1.68, 94.0], "hx_cells": [1.92, 80.7], "print_wild": [0.0, 100.0], "hand_hi_wild": [8.6, 69.8]}

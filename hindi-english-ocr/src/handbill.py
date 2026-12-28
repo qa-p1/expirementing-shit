@@ -2,7 +2,7 @@
 A number is only corrected when the two others in its row prove it (quantity x rate = amount) and the reading was close to it."""
 import re
 DIG = str.maketrans({'o': '0', 'O': '0', 'D': '0', 'Q': '0', 'l': '1', 'I': '1', 'i': '1', '|': '1', 'a': '3', 'y': '4', 's': '5', 'S': '5', 'b': '6', 'g': '9', 'z': '2', 'Z': '2', 'B': '8', 'T': '7'})
-UNIT = {'pc': 'Pc', 'pcs': 'Pcs', 'kg': 'Kg', 'mtr': 'Mtr', 'mt': 'Mtr', 'ltr': 'Ltr', 'doz': 'Doz', 'dz': 'Doz', 'box': 'Box', 'set': 'Set', 'nos': 'Nos', 'pkt': 'Pkt', 'bag': 'Bag', 'gm': 'Gm'}
+UNIT = {'p': 'P', 'pc': 'Pc', 'pcs': 'Pcs', 'kg': 'Kg', 'mtr': 'Mtr', 'mt': 'Mtr', 'ltr': 'Ltr', 'doz': 'Doz', 'dz': 'Doz', 'box': 'Box', 'set': 'Set', 'nos': 'Nos', 'pkt': 'Pkt', 'bag': 'Bag', 'gm': 'Gm'}
 
 
 def edits(a, b):
@@ -21,7 +21,7 @@ def value(t):
     """the number a piece of text stands for, or None"""
     t = re.sub(r'(?i)^(rs\.?|₹)\s*', '', t.strip().translate(HIN)); t = re.sub(r'\s*(?<=\d)(/-|/=|-/|=|[1l|]-|/|-)$', '', t)
     if re.search(r'\d', t) and re.search(r'[^\W\d_]', t) and len(re.findall(r'\d', t)) >= 2 * len(re.findall(r'[^\W\d_]', t)): t = t.translate(DIG)
-    t = re.sub(r'[.=]\s?00$', '', t) if re.search(r'\d[.=]\s?00$', t) else t
+    t = re.sub(r'\s?[.=\-–]\s?00$', '', t) if re.search(r'\d\s?[.=\-–]\s?00$', t) else t
     if re.fullmatch(r'\d{1,3}([.,]\d{2,3})*[.,]\d{3}', t): return float(re.sub(r'\D', '', t))                  # 4.280 and 1.72,574 are thousands
     t = t.replace(',', ''); return float(t) if re.fullmatch(r'\d{1,9}(\.\d{1,2})?', t) else None
 
@@ -34,6 +34,7 @@ def size(t):
     m = re.fullmatch(r'(\w{2})\s*[/\-–xX×|]\s*(\w{2})', t); c = [(m[1], m[2])] if m else [(t[:2], t[2:])] if re.fullmatch(r'\w{4}', t) else [(t[:2], t[3:])] if re.fullmatch(r'\w{2}[1lI7]\w{2}', t) else []
     for a, b in c:
         a, b = a.translate(DIG), b.translate(DIG)
+        if not m and len(t) == 4 and (int(a) % 2 or int(b) % 2 if a.isdigit() and b.isdigit() else True): continue      # 4753 is a design number, 2832 a size
         if a.isdigit() and b.isdigit() and 14 <= int(a) < int(b) <= 60 and int(b) - int(a) <= 14: return f'{a}/{b}'
     return None
 
@@ -102,17 +103,36 @@ def guess(tok, a):
 def handbill(R):
     """rows of pieces -> dict(rows, y, checked, total) or None when the sums do not show a bill"""
     P = []; loose = []
-    words = lambda q: re.sub(r'([^\W\d_]{2,})(\d{2,})(?=\s|$)', r'\1 \2', re.sub(r'(?i)(?<![\w/])(\d[\doO]{0,3})(pcs?|kgs?|mtr?|ltr|doz|dz|box|set|nos|pkt|bag|gm)(?![^\W\d_])', r'\1 \2 ', ' '.join(g.text for g in q).translate(HIN))).split()
+    words = lambda q: re.sub(r'([^\W\d_]{2,})(\d{2,})(?=\s|$)', r'\1 \2', re.sub(r'(?i)(?<![\w/])(\d[\doO]{0,3})(pcs?|p|kgs?|mtr?|ltr|doz|dz|box|set|nos|pkt|bag|gm)(?![^\W\d_])', r'\1 \2 ', ' '.join(g.text for g in q).translate(HIN))).split()
+    def try_row(r):
+        t = words(r); last = value(r[-1].text) is not None; am = r[-1].text if last else t[-1]; tok = words(r[:-1]) if last else t[:-1]; return t, am, tok, best_of(t)
+    skip = -1; join = {}; one = []
     for k, r in enumerate(R):
-        if len(r) < 2: continue
-        t = words(r); last = value(r[-1].text) is not None; am = r[-1].text if last else t[-1]; tok = words(r[:-1]) if last else t[:-1]
-        s = best_of(t)
+        if not r or k == skip: continue
+        t = words(r)
+        if len(t) < 2: continue
+        t, am, tok, s = try_row(r)
+        if k + 1 < len(R) and (s is None or s[1][0] >= .3) and len(t) >= 3 and len(words(R[k + 1])) <= 3:   # the amount was written a little lower and landed in a row of its own
+            u = best_of(t + words(R[k + 1]))
+            if u and u[1][0] < .3 and u[1][3] >= 100: s = u; skip = k + 1; join[k] = k + 1
+        if len(r) < 2 and k not in join and not (s and s[1][0] < 1.3 and len(t) >= 4): continue             # a whole row in one piece must work out by itself
         if s: tok, s = s
-        if s: P.append((k, tok, s))
+        if s: P.append((k, tok, s)); one.append(value(am))
         elif (value(am) or 0) >= 100 and len(tok) >= 2: loose.append((k, tok, guess(tok, value(am))))
+    while len(P) > 1 and one[-1] and abs(one[-1] - sum(p[2][3] for p in P[:-1])) < .01: P.pop(); one.pop()    # this is the total line, not an item
     cand = sum(len(r) >= 2 and value(r[-1].text) is not None and value(r[-1].text) >= 100 and len(' '.join(g.text for g in r).split()) >= 3 for r in R[P[0][0]:P[-1][0] + 1]) if P else 0
-    if len(P) < 2 or len(P) < .6 * cand: return None
-    P = sorted(P + [o for o in loose if P[0][0] < o[0] < P[-1][0]], key=lambda p: p[0]); rows = []
+    if not P or len(P) < .6 * cand: return None
+    if len(P) == 1:                                                         # one item only: it must work out exactly and its amount must be written again below as the total
+        k, a = P[0][0], P[0][2][3]; e = join.get(k, k)
+        if P[0][2][0] >= .3 or a < 100 or not any(value(w) == a for r in R[e + 1:] for w in ' '.join(g.text for g in r).split()): return None
+    P = sorted(P + [o for o in loose if P[0][0] < o[0] < P[-1][0]], key=lambda p: p[0]); done = []; cur = []; at = {p[0]: p for p in P}; shut = None
+    for k in range(P[0][0], min(len(R), P[-1][0] + 7)):                      # items end where their written sum stands; discounts, tax and parcel lines follow it, or a second bill on the same page
+        if k in join.values(): continue
+        t = sum(p[2][3] for p in cur)
+        if len(cur) > 1 and any(value(w) == t for w in ' '.join(g.text for g in R[k]).split() + [g.text for g in R[k]]): done += cur; cur = []; shut = k
+        elif k in at: cur.append(at[k])
+    if done: P = done
+    rows = []
     for n, (k, tok, (c, q, rt, a, x, y)) in enumerate(P, 1):
         sz = un = ''; it = []
         for i, w in enumerate(tok):
@@ -123,8 +143,8 @@ def handbill(R):
             elif i == x[1] + 1 and len(re.sub(r'\W', '', w)) <= 1: continue                  # a pen mark after the quantity
             else: it.append(w)
         rows.append([str(n), '' if q is None else show(q), un, sz, ' '.join(it), '' if rt is None else show(rt), show(a), c])
-    S = sum(float(r[6]) for r in rows); low = [v for r in R[P[-1][0] + 1:P[-1][0] + 5] for g in r for v in [value(g.text)] if v and v >= max(float(r[6]) for r in rows)]
-    if low and S not in low and not any(v * 10 == S for v in low):                       # the written total disagrees: is there exactly one row whose change makes everything fit?
+    S = sum(float(r[6]) for r in rows); end0 = join.get(P[-1][0], P[-1][0]); low = [v for r in R[end0 + 1:end0 + 5] for g in r for v in [value(g.text)] if v and v >= max(float(r[6]) for r in rows)]
+    if not done and low and S not in low and not any(v * 10 == S for v in low):                       # the written total disagrees: is there exactly one row whose change makes everything fit?
         fit = []
         for v in low:
             for r, (k, tok, q) in zip(rows, P):
@@ -134,10 +154,10 @@ def handbill(R):
                 if rt and a % rt == 0 and any(edits(show(a / rt), t) <= (0 if len(show(a / rt)) < 3 else 1) for t in raw): fit.append((r, show(a / rt), r[5], a))
                 elif r[1] and a % float(r[1]) == 0 and any(edits(show(a / float(r[1])), t) <= (0 if len(show(a / float(r[1]))) < 3 else 1) for t in raw): fit.append((r, r[1], show(a / float(r[1])), a))
         if len(fit) == 1: r, r[1], r[5], a = fit[0]; r[6] = show(a); r[7] = 1.; S = sum(float(r[6]) for r in rows)
-    Q = sum(float(r[1] or 0) for r in rows); total = None; end = P[-1][0]
+    Q = sum(float(r[1] or 0) for r in rows); total = S if done else None; end = shut if done else end0
     for k in range(end + 1, min(len(R), end + 5)):                                    # the total written below, read or nearly read
-        for g in R[k]:
-            v = value(g.text)
+        for w in [g.text for g in R[k]] + [g.text.split()[-1] for g in R[k] if ' ' in g.text.strip()]:
+            v = value(w)
             if v and (v == S or v * 10 == S or edits(show(v), show(S)) <= 1 and len(show(S)) >= 5 and all(r[7] < .85 for r in rows)): total = S; end = max(end, k)       # a total is only called right when it matches
             elif v and edits(show(v), show(S)) <= 2 and len(show(S)) >= 4: end = max(end, k)
             elif v and abs(v - Q) < .01: end = max(end, k)

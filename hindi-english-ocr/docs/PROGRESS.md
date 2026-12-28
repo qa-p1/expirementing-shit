@@ -199,3 +199,16 @@ Private shop bills, handwritten numbers right: known suppliers 65% -> 93%, suppl
 - Correction: the "Hindi words, new writers" test has only 159 words (1,000 letters), so differences of a point or two are mostly chance; version 1's own long runs moved between 6.8 and 7.8 from one check to the next. The page lines (700 lines, 16,143 letters, exam writers) are the reliable test for new Hindi writers: 9.19 -> 3.90. The English test (1,898 lines) is large enough: 8.15 -> 8.9 is a real loss.
 - The long run at the same learning rate as before (5e-4) was stopped after 33 minutes: it only repeated the trial. New way: start from the half-and-half average of version 1 and the trial, and train at 1.5e-4. After 1,000 steps: English new writers 8.46 (stopped run 9.01), known Hindi hand 3.83 (4.19), Hindi page lines 4.41 (4.29), cells 2.18 (1.98).
 - Sums logic: a row that already multiplies out exactly is never changed any more to fit a written total (that total itself may be misread). Trial reader on the 60 fresh composed bills: 349 of 367 rows fully right (version 1: 327), 40 totals proven, 0 wrong.
+
+### Whole photo to table on private shop bills (`src/handbill.py`)
+A row counts only when quantity, rate and amount stand together in one table row. The logic was improved on 30 training bills only; these are the 20 locked ones.
+
+| | Rows right | Bills completely right |
+|---|---|---|
+| Version 1 reader, old logic | 42 of 76 | 4 of 20 |
+| Trial reader, old logic | 57 of 76 | 10 of 20 |
+| Trial reader, new logic | 67 of 76 | 16 of 20 |
+
+New in the logic: a whole row read as one piece, an amount that landed one line lower, bills with one item, amounts ending in -00, a subtotal closing the items (discount, tax and parcel lines after it are not items), two bills on one page, and four-digit design numbers no longer read as sizes. Phone and desktop agree on all 280 saved readings.
+
+Reading each line several times in different sizes and slants and combining the answers gains almost nothing (0 to 1 point), so it is not used.
