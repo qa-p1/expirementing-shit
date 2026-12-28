@@ -281,3 +281,10 @@ Letters wrong in %, before / after one hour: dates 11.78 / 7.93, real photos 7.2
 - Max's extra depth had collapsed: its output was nearly the same at every position, so Max and Mini Pini scored exactly alike. Reasons: inputs not centred (large constant part), too high a learning rate, and only a leftover to learn. New design: a second reader on the same picture features (batch norm at the start, learns from the answers by itself, both learn from their average); Max's answer is the average of the two. In a 90 second test it learned to read from nothing.
 - Bill lines had fallen from 9% to 5% of the pictures because so much new data was added; their weight was doubled.
 - The run went on from the first hour's weights with both changes (437 minutes).
+
+### Repaired run, first test (4,000 of about 32,000 steps)
+Letters wrong in %, before round 3 / Mini Pini now / Max now: messy English 5.17 / 5.16 / 5.15, dates 11.78 / 8.21 / 8.27, numbers 1.70 / 1.22 / 1.22, bill lines 2.83 / 2.71 / 2.72, table cells 1.92 / 1.69 / 1.68, new writers' words 2.71 / 1.24 / 1.22, Hindi words 2.83 / 2.38 / 2.47, real photos 7.21 / 6.01 / 6.05. Not better: Hindi pages 4.19 / 4.19 / 4.18, English pages 2.83 / 2.90 / 2.91, clean Hindi words 3.83 / 4.09 / 4.13, printed Hindi words 0.55 / 0.77 / 0.74.
+
+- Max now reads by itself, but is not better than Mini Pini yet.
+- On 220 of its own training pictures per set the model still gets 1.3 to 3.8% of the letters wrong, close to the exams (English pages 2.6 on training, 2.9 on the exam). So it is not memorising; part of the rest is slips in the answers themselves (capitals, spaces, commas).
+- Three readers judging each other's texts (`src/jury.py`): Hindi pages 3.80 to 3.68, English pages 2.16 to 2.04, quick English 9.09 to 8.57, but dates and real photos got worse than the best single reader. Too little for three times the work; not used.
