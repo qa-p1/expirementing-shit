@@ -6,6 +6,8 @@ class G:
 O=[]
 for f in sorted(glob.glob('out/billpage*_*.json')):
     for x in json.load(open(f)): R=[q.split(' | ') for q in x['read']];h=handbill([[G(t) for t in r] for r in R]);O.append(dict(R=R,rows=h and h['rows'],total=h and h['total'],f=f,n=x['n']))
+for j,R in enumerate([[['Ravi 5/6/24'],['1) 140 P 30/36 Cotton Cap 215','30100'],['140n']],[['140 P 30/36 Cotton Cap 215','30100'],['140n']],[['150P 30X36 Wool Scarf 9042 240/= 36000-00'],['150P. 24X30 Wool Scarf 9077. 180/= 27000-00'],['300'],['TOTAL','63000-00']],[['110P','M Cap','8051','230/=','25300-00'],['110P','M Cap','8060','190/=','20900','too'],['220','46200']],[['Cap 140/15','16100'],['Hat 80/20','9600'],['25700']],[['Room 1)','page 20 of 50 1000'],['x']]]):
+    h=handbill([[G(t) for t in r] for r in R]);print(j,h and h['rows'][1:]);O.append(dict(R=R,rows=h and h['rows'],total=h and h['total'],f='made',n=j))
 json.dump(O,open('out/samebill.json','w'))
 P
 node -e '

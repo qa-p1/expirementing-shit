@@ -226,7 +226,7 @@ function ink(o, W, P) { // faint writing on light paper is made darker
 const EDGE = /^[।,.\-:;()"'!?/|*]+|[।,.\-:;()"'!?/|*]+$/g;
 function prior(w) {
   w = w.replace(EDGE, '');
-  if (!w || /\d/.test(w) || !/[A-Za-z\u0900-\u097f]/.test(w)) return -9;
+  if (!w || /[\d०-९]/.test(w) || !/[A-Za-z\u0900-\u097f]/.test(w)) return -9;
   const v = words.get(w) ?? words.get(w.toLowerCase());
   return v ?? -15 - .25 * [...w].length;
 }
@@ -307,6 +307,29 @@ async function share(L, model, note) { // two workers take the next unread piece
   await Promise.all(mate && L.length > 3 ? [work(true), work(false)] : [work(false)]);
   return R;
 }
+let shelf = null; // the word list sorted by length, with a fingerprint of the letters in each word
+const mask = w => { let m = 0; for (let i = 0; i < w.length; i++) m |= 1 << (w.charCodeAt(i) * 7 % 31); return m; }, ones = v => { v -= v >>> 1 & 0x55555555; v = (v & 0x33333333) + (v >>> 2 & 0x33333333); return Math.imul(v + (v >>> 4) & 0x0f0f0f0f, 0x01010101) >>> 24; }, hindi = w => w >= '\u0900' && w <= '\u097f\uffff';
+function near(w, far) { // the words that are only a letter or two away
+  if (!shelf) { shelf = new Map(); for (const x of words.keys()) if (x.length >= 3) { const k = x.length + (hindi(x) ? 'h' : 'e'); if (!shelf.has(k)) shelf.set(k, { W: [], M: [] }); const s = shelf.get(k); s.W.push(x); s.M.push(mask(x)); } }
+  const m = mask(w), C = [];
+  for (let n = w.length - far; n <= w.length + far; n++) { const s = shelf.get(n + (hindi(w) ? 'h' : 'e')); if (s) for (let i = 0; i < s.W.length; i++) if (ones(s.M[i] ^ m) <= 2 * far) { const e = edits(w, s.W[i]); if (e <= far) C.push([e, -words.get(s.W[i]), s.W[i]]); } }
+  return C.sort((a, b) => a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : 1)).slice(0, 24).map(c => c[2]);
+}
+function mend(D, conf, Z, T, C) { // a word that no list knows and that was not read clearly: the nearest known words are proposed, and the readers' own odds decide
+  let base = null; const k = /[\u0900-\u097f]/.test(D.join(' ')) ? .25 : .7, fit = E => Z.reduce((a, z, j) => a + (j ? k : 1) * likely(z, T, C, E.join(' ')), 0);
+  for (let i = 0; i < D.length; i++) {
+    const w = D[i], c = w.replace(/^[।,.\-:;()"'!?/|*]+|[।,.\-:;()"'!?/|*]+$/g, '');
+    if (conf[i] > .98 || c.length < 4 || !/^(?:[A-Za-z']+|[\u0900-\u0963\u0970-\u097f]+)$/.test(c) || prior(w) >= -15) continue;
+    if (base === null) base = fit(D);
+    let best = [0, w, base]; const up = 2 * [...c].filter(a => a >= 'A' && a <= 'Z').length > c.length, first = c[0] >= 'A' && c[0] <= 'Z';
+    for (const x of near(c.toLowerCase(), c.length < 6 ? 1 : 2)) {
+      const y = w.replace(c, () => up ? x.toUpperCase() : first ? x[0].toUpperCase() + x.slice(1) : x); if ([...y].some(a => !index.has(a))) continue;
+      const v = fit([...D.slice(0, i), y, ...D.slice(i + 1)]), g = v - base + (1 + (Z.length > 1 ? k : 0)) * (words.get(x) - prior(w)) - 1; if (g > best[0]) best = [g, y, v];
+    }
+    if (best[1] !== w) { D = [...D.slice(0, i), best[1], ...D.slice(i + 1)]; base = best[2]; }
+  }
+  return D.join(' ');
+}
 async function readStrip(s, model) {
   const { o, W, P } = s, run = async m => (await (await session(m)).run({ x: new ort.Tensor('float32', o, [1, 1, 48, P]) })).p;
   let e = null, q = null, d, p, T, C;
@@ -320,6 +343,7 @@ async function readStrip(s, model) {
     const w = /[\u0900-\u097f]/.test(d.g) ? .25 : .7; let best = -Infinity;
     for (const c of new Set([d.text, e.text, d.g, e.g])) { const v = likely(p, T, C, c) + w * likely(q, T, C, c) + (1 + w) * .2 * c.split(/\s+/).filter(Boolean).reduce((z, k) => z + prior(k), 0); if (v > best) { best = v; text = c; } }
   }
+  const parts0 = text.split(/\s+/).filter(Boolean); if (parts0.length === d.wl.length) text = mend(parts0, d.wl, quick || !e ? [p] : [p, q], T, C);
   const U = text.split(' '), E = e && !quick ? e.text.split(' ') : null; // a word is doubtful when its letters are, or when the two readers differ or no word list knows it and it was not read clearly
   const doubt = (w, i) => w.length > 1 && (d.wl[i] < .6 || d.wl[i] < .8 && (prior(w) < -15 || E !== null && (E.length !== U.length || E[i] !== w)));
   return { q: PARTNER[model] ? null : p, text: fixdate(text.replace(/\s+/g, ' ').trim()), conf: d.conf, unsure: U.length === d.wl.length ? U.filter(doubt) : [] };
@@ -623,7 +647,7 @@ function bestOf(t) { // the amount may be cut in two, or stuck to the rate
   if (n > 3 && /^[\d,]{1,4}$/.test(t[n - 2]) && /^[\d,]{2,4}(\.\d\d)?(\/-|\/=|=)?$/.test(end)) H.push([t.slice(0, -2), t[n - 2] + end, .4]);
   const seen = head.filter((x, i) => value(x) !== null && size(x) === null && !(i === 0 && /[^\p{L}\p{N}_]$/u.test(x))).length;
   if (v && v === Math.trunc(v) && show(v).length >= 4 && seen < 2) { const d = show(v); for (let c = 1; c < d.length - 1; c++) if (d[c] !== '0' && d.length - c >= c) H.push([[...head, d.slice(0, c)], d.slice(c), .5]); }
-  for (let i = 0; i < head.length; i++) { const z = head[i].match(/^(\d{1,4})\/(\d{2,3})$/); if (z && size(head[i]) === null) H.push([[...head.slice(0, i), z[1], '1' + z[2], ...head.slice(i + 1)], end, .25]); } // 120/25 for 120 125: a 1 taken for a slash
+  for (let i = 0; i < head.length; i++) { const z = head[i].match(/^(\d{1,4})\/(\d{2,3})$/); if (z && size(head[i]) === null) H.push([[...head.slice(0, i), z[1], '1' + z[2], ...head.slice(i + 1)], end, .25]); } // 140/15 for 140 115: a 1 taken for a slash
   let best = null;
   for (const [tok, am, c] of H) { if (tok.length < 2) continue; const q = solve(tok, am); if (q && (!best || q[0] + c < best[1][0])) best = [tok, [q[0] + c, ...q.slice(1)]]; }
   return best;

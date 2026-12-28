@@ -84,7 +84,7 @@ def best_of(t):
     seen = [x for i, x in enumerate(t[:-1]) if value(x) is not None and size(x) is None and not (i == 0 and re.search(r'\W$', x))]
     if v and v == int(v) and len(show(v)) >= 4 and len(seen) < 2:                  # only when no other number could be the rate
         d = show(v); H += [(t[:-1] + [d[:c]], d[c:], .5) for c in range(1, len(d) - 1) if d[c] != '0' and len(d) - c >= len(d[:c])]
-    for i, x in enumerate(t[:-1]):                                           # 120/25 for 120 125: a 1 taken for a slash
+    for i, x in enumerate(t[:-1]):                                           # 140/15 for 140 115: a 1 taken for a slash
         z = re.fullmatch(r'(\d{1,4})/(\d{2,3})', x)
         if z and size(x) is None: H.append((t[:i] + [z[1], '1' + z[2]] + t[i + 1:-1], t[-1], .25))
     best = None

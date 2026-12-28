@@ -40,15 +40,57 @@ def ink(m):
     return np.clip((m.astype(np.float32) - b) * (130 / max(b - a, 8)) + max(b, 200), 0, 255).astype(np.uint8)
 
 
-SURE = .95
+
+class Near:
+    """the words of the list that are only a letter or two away from a misread one"""
+    def __init__(s, d):
+        s.d = d; s.by = {}
+        for w in d:
+            if len(w) >= 3: s.by.setdefault((len(w), '\u0900' <= w[0] <= '\u097f'), []).append(w)
+        s.m = {k: np.array([s.mask(w) for w in v], np.uint32) for k, v in s.by.items()}
+
+    @staticmethod
+    def mask(w):
+        m = 0
+        for c in w: m |= 1 << ((ord(c) * 7) % 31)
+        return m
+
+    def __call__(s, w, far):
+        hi = '\u0900' <= w[0] <= '\u097f'; m = np.uint32(s.mask(w)); C = []
+        for n in range(len(w) - far, len(w) + far + 1):
+            k = (n, hi)
+            if k in s.by:
+                for i in np.flatnonzero(np.bitwise_count(s.m[k] ^ m) <= 2 * far):
+                    x = s.by[k][i]; e = edits(w, x)
+                    if e <= far: C.append((e, -s.d[x], x))
+        return [x for _, _, x in sorted(C)[:24]]
+
+
+SURE = .95; PULL = float(os.environ.get('PULL', 1.)); COST = 1.; CLEAR = .98
 class Reader:
     def __init__(s, onnx, words=None, threads=2, partner=None):
         s.p = sess(partner, threads) if partner else None; s.s = sess(onnx, threads); base = re.sub(r'(_int8|_fp16)?\.onnx$', '', onnx)
-        s.c = [''] + list(open(base + '.chars.txt', encoding='utf8').read().rstrip('\n')); s.lex = Lex(words, .2) if words else None; s.i = {c: i for i, c in enumerate(s.c)}
+        s.c = [''] + list(open(base + '.chars.txt', encoding='utf8').read().rstrip('\n')); s.lex = Lex(words, .2) if words else None; s.i = {c: i for i, c in enumerate(s.c)}; s.near = Near(s.lex.d) if s.lex else None
 
     def decode(s, P):
         k = P.argmax(1); T = [i for i, a in enumerate(k) if a and (i == 0 or a != k[i - 1])]; g = ''.join(s.c[k[i]] for i in T); q = [float(P[i, k[i]]) for i in T]
         return g, s.lex(P, s.c) if s.lex and q and min(q) < .97 else g, T, q
+
+    def mend(s, D, conf, Z):
+        """a word that no list knows and that was not read clearly: the nearest known words are proposed, and the readers' own odds decide"""
+        L = None
+        for i, w in enumerate(D):
+            c = w.strip(MARKS)
+            if conf[i] > CLEAR or len(c) < 4 or not re.fullmatch(r"[A-Za-z']+|[\u0900-\u0963\u0970-\u097f]+", c) or s.lex.word(w) >= s.lex.oov: continue
+            if L is None: L = [np.log(np.maximum(z, 1e-6)) for z in Z]; k = .25 if re.search('[\u0900-\u097f]', ' '.join(D)) else .7; fit = lambda T: sum(f * likely(l, [s.i[a] for a in ' '.join(T)]) for f, l in zip((1, k), L)); base = fit(D)
+            best = (0, w, base)
+            for x in s.near(c.lower(), 1 if len(c) < 6 else 2):
+                y = w.replace(c, x.upper() if 2 * sum(a.isupper() for a in c) > len(c) else x[0].upper() + x[1:] if c[0].isupper() else x, 1)
+                if any(a not in s.i for a in y): continue
+                v = fit(D[:i] + [y] + D[i + 1:]); g = v - base + PULL * (1 + (k if len(L) > 1 else 0)) * (s.lex.d[x] - s.lex.word(w)) - COST
+                if g > best[0]: best = (g, y, v)
+            if best[1] != w: D = D[:i] + [best[1]] + D[i + 1:]; base = best[2]
+        return ' '.join(D)
 
     def __call__(s, im, small=False, Q=None):
         """-> text, confidence, [(word, x0 share, x1 share, confidence)]. small: only the small reader, which also leaves its odds in s.q, to be given back as Q"""
@@ -59,7 +101,7 @@ class Reader:
         im = cv2.copyMakeBorder(ink(im), 0, 0, 0, (-w) % 8 + 8, cv2.BORDER_CONSTANT, value=127)
         x = {'x': ((im.astype(np.float32) / 255 - .5) / .5)[None, None]}; n = w // 4 + 1; quick = False
         if s.p:                                        # the small reader goes first: what it is sure about is not read again
-            Q = s.p.run(None, x)[0][0][:n].astype(np.float64) if Q is None else Q; g2, t2, T2, q2 = s.decode(Q); quick = small or bool(q2) and min(q2) >= SURE and (not s.lex or all(s.lex.word(z) > s.lex.oov for z in t2.split())); s.q = Q; s.n = getattr(s, 'n', 0) + quick
+            Q = s.p.run(None, x)[0][0][:n].astype(np.float64) if Q is None else Q; g2, t2, T2, q2 = s.decode(Q); quick = small or bool(q2) and min(q2) >= SURE and (not s.lex or all(s.lex.word(z) >= s.lex.oov for z in t2.split())); s.q = Q; s.n = getattr(s, 'n', 0) + quick
         P = Q if quick else s.s.run(None, x)[0][0][:n].astype(np.float64); g, t, T, q = (g2, t2, T2, q2) if quick else s.decode(P)
         if not g.strip(): return '', 0., []
         W = []
@@ -69,6 +111,7 @@ class Reader:
             if g2.strip() and t2 != t:
                 k = .25 if re.search('[\u0900-\u097f]', g) else .7; L = [np.log(np.maximum(z, 1e-6)) for z in (P, Q)]
                 t = max(dict.fromkeys([t, t2, g, g2]), key=lambda c: likely(L[0], [s.i[a] for a in c]) + k * likely(L[1], [s.i[a] for a in c]) + (1 + k) * .2 * sum(s.lex.word(z) for z in c.split() if s.lex))
+        if s.near and PULL and len(t.split()) == len(W): t = s.mend(t.split(), [w[3] for w in W], [P] if quick or not s.p else [P, Q])
         D = t.split(); E = t2.split() if s.p and not quick else None; s.doubt = {i for i in range(len(W)) if len(D) == len(W) and len(D[i]) > 1 and (W[i][3] < .6 or W[i][3] < .8 and (s.lex and s.lex.word(D[i]) < s.lex.oov or E is not None and (len(E) != len(D) or E[i] != D[i])))}
         if len(D) == len(W):                           # same number of words: keep the positions, take the better spelling
             for w_, d in zip(W, D): w_[0] = d
@@ -110,7 +153,8 @@ def rotate(im, deg):
 
 
 # ---------------------------------------------------------------- layout
-from handbill import handbill, prove, show, filled
+from handbill import handbill, prove, show, filled, edits
+MARKS = '।,.-:;()"\'!?/|*'
 HEADS = re.compile(r'(?i)\b(qty|quantity|rate|price|amount|amt|particulars?|description|item|hsn|total)\b|मात्रा|दर|राशि|विवरण|मूल्य|रकम')
 
 
