@@ -173,3 +173,26 @@ Phone version, Fast reader, 34 of these bills (61 lines): 50 lines complete befo
 
 ### Private exam
 Version 2 is also scored on real shop bills that stay private. They are never stored here, and neither are models trained on them unless the owner agrees. They are split into new bills from known suppliers and suppliers never seen in training. Item names that could only be guessed are not counted; their numbers are, because quantity x rate = amount proves them.
+
+## Version 2, trial run (L4, 105 minutes, 4.9 units)
+Started from version 1's best big model. Letters wrong, in %:
+
+| Hard exam | Version 1 | Trial |
+|---|---|---|
+| Hindi handwritten page lines | 9.19 | 3.90 |
+| English handwritten page lines | 5.40 | 2.67 |
+| Messy English | 6.81 | 5.42 |
+| Bill lines | 7.71 | 2.66 |
+| Numbers | 4.87 | 1.43 |
+| Dates | 19.92 | 11.00 |
+| English words | 6.84 | 1.37 |
+| Hindi words, new writers | 6.7 | 8.3 (worse) |
+| English lines, new writers | 8.15 | 8.9 (worse) |
+| Hindi words, known style | 3.55 | 4.03 (worse) |
+| Printed Hindi words | 0.33 | 0.85 (worse) |
+
+Private shop bills, handwritten numbers right: known suppliers 65% -> 93%, suppliers never seen 68% -> 82%.
+
+- Most common mistake on new bills: a slash read as 1. `CELLS=1 src/bills.py` makes dates, sizes and table rows with every kind of slash and printed lines between cells. On its own exam (`hx_cells`) the score went from 10.7 (version 1) to 4.4 before this data and 2.5 soon after.
+- The older handwriting got worse because its share of the training pictures roughly halved. A falling learning rate did not repair it. The long run gives it a bigger share (`colab/v2b.sh`).
+- Averaging the weights of version 1 and the trial half and half brings Hindi words from new writers back to version 1's level but loses 10 points on numbers of known suppliers, so it is no free win.

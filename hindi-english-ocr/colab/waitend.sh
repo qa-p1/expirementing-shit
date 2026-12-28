@@ -1,0 +1,3 @@
+# waitend.sh RUN : wait until RUN ends (keep.sh has then copied the model home), then score the private bills. The GPU stays on for the next run; the guard stops it if nobody uses it.
+r=$1; k=0; until [ "$(bash colab/cb.sh big "echo N=\$(pgrep -fc '[o]ut /content/$r ')" 30 2>/dev/null | grep -oP 'N=\K[0-9]+')" = 0 ]; do sleep 20; k=$((k+1)); [ $k -gt 400 ] && break; done; date +%T
+timeout 170 colab --auth adc download -s big /content/$r/ema.pt runs/$r/final.pt >/dev/null 2>&1; timeout 60 colab --auth adc download -s big /content/$r/log.txt runs/$r/log.txt >/dev/null 2>&1; bash colab/cb.sh big "md5sum /content/$r/ema.pt" 40 | head -1; md5sum runs/$r/final.pt; grep -a EVAL runs/$r/log.txt | tail -n 2 | cut -c1-900; tail -n 1 runs/$r/log.txt | cut -c1-200

@@ -49,6 +49,19 @@ def text(r):
     if k<.95: return r.choice(['No.','Bill No.','No','Mob.','Ph.'])+' '+(str(r.randint(6*10**9,10**10-1)) if r.random()<.45 else str(r.randint(1,9999)))
     if k<.97: return str(r.randint(6*10**9,10**10-1))
     return item(r)
+CELLS=bool(os.environ.get('CELLS'))
+def cells(r):
+    """what new suppliers' bills get wrong: dates and sizes with every kind of slash, and several table cells read in one go"""
+    sz=lambda:(lambda a:f"{a}{r.choice(['/','/','/','X','x','-'])}{a+r.choice([2,4,6,8,10,12])}")(r.randrange(18,46,2));am=lambda:(comma if r.random()<.25 else str)(amount(r))
+    end=lambda:r.choice(['','','','/-','/-','/=','-00','-00','.00','/']);qt=lambda:str(r.choice([r.randint(1,60),r.randrange(4,500,4),r.randrange(10,500,10)]))+r.choice(['','','','P','P','Pcs','Pc',' P']);ds=lambda:str(r.choice([r.randint(100,9999),r.randint(1000,99999)]));rt=lambda:str(r.choice([r.randrange(50,1500,5),r.randrange(100,900,10)]))+r.choice(['','','','/-','/=','.']);G=lambda q:'\x03'.join(q);k=r.random()
+    if k<.26: return (r.choice(['Date ','Date: ','Dt. ','']) if r.random()<.3 else '')+date(r)
+    if k<.40: return sz()
+    if k<.50: return f"{row(r) if r.random()<.4 else ds()} {qt() if r.random()<.5 else ''} {sz()} {rt() if r.random()<.5 else ''}"
+    if k<.62: return G([am()+end(),r.choice('HLKC')] if r.random()<.4 else [am()+end()])+'\x03'+G([str(r.randint(1,9999)),date(r)])
+    if k<.72: return G([qt(),ds(),rt(),am()+end()][r.randrange(3):])
+    if k<.84: return G([qt(),(sz()+' ' if r.random()<.6 else '')+item(r)]+([ds()] if r.random()<.6 else [])+[rt(),am()+end()])
+    if k<.93: return am()+end()
+    return G([ds(),qt(),rt(),am()+end()])
 HD=.06;DEV=str.maketrans('0123456789','०१२३४५६७८९')
 def pen(h,w): return np.zeros((h,w),np.float32)
 class Hand:
@@ -62,6 +75,8 @@ class Hand:
             o,a=r.choice(s.d[c]);f=s.sc*r.uniform(.93,1.07)*(1. if c.isdigit() else 1.);return cv2.resize(a,(max(3,round(a.shape[1]*f*s.sq)),max(6,round(a.shape[0]*f))),interpolation=cv2.INTER_AREA).astype(np.float32)/255,round(o*f)
         t=max(1,round(s.t));H=40*s.sc;j=lambda v:r.uniform(-v,v);L=lambda im,P:cv2.polylines(im,[np.int32([[round(x*8),round(y*8)] for x,y in P])],False,1.,t,cv2.LINE_AA,3)
         if c in '.,': im=pen(int(t*3+6),int(t*2+6));y=3+t;L(im,[(3+t/2,y),(3+t/2+(j(1) if c=='.' else -t*.8),y+(j(1) if c=='.' else t*1.8+2))]);return im,round((1 if c=='.' else 8)*s.sc)
+        if c=='/' and CELLS:
+            h2=H*r.choice([r.uniform(.95,1.3),r.uniform(1.2,1.9)]);sl=r.choice([r.uniform(0,.14),r.uniform(.08,.45),r.uniform(.3,.7)])*h2;W=int(sl)+t+8;b=r.uniform(-.08,.08)*h2;im=pen(int(h2)+8,W+int(abs(b))+2);x0=4+t/2+abs(b)/2;L(im,[(x0+sl*(1-u)+b*4*u*(1-u)*.5,4+u*h2) for u in np.linspace(0,1,7)]);return im,round(H*r.uniform(.05,.45))
         if c in '/|': im=pen(int(H*1.3),int(H*.6)+8);W=im.shape[1];x=(W-4 if c=='/' else W/2+j(2));L(im,[(x,3),(x/2+3+j(2) if c=='/' else W/2+j(1.5),H*.65),(4 if c=='/' else W/2+j(2),H*1.3-4)]);return im,round(H*.15)
         if c=='-': W=int(H*r.uniform(.3,.7))+6;im=pen(t+10,W);L(im,[(3,(t+10)/2+j(2)),(W-3,(t+10)/2+j(2))]);return im,round(-H*.38)
         if c=='=': W=int(H*r.uniform(.4,.8))+6;im=pen(int(H*.35)+10,W);[L(im,[(3,y+j(1.5)),(W-3,y+j(1.5))]) for y in(5,im.shape[0]-5)];return im,round(-H*.25)
@@ -82,10 +97,11 @@ class Hand:
         """a whole joined-up word by a real writer"""
         a=s.r.choice(IDX[t]);f=s.sc*s.r.uniform(.85,1.2)*(1.3 if t[0]>'\u0900' else 1.1);a=cv2.resize(a,(max(3,round(a.shape[1]*f*s.sq)),round(a.shape[0]*f)),interpolation=cv2.INTER_LINEAR).astype(np.float32)/255;a=np.clip(a*1.5,0,1);k=round(s.t*.55);a=cv2.dilate(a,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(k,k))) if k>1 else a;return a,round(a.shape[0]*s.r.uniform(.08,.2))
     def line(s,t):
-        r=s.r;G=[];x=6;i=0;drift=r.uniform(-.05,.05)
+        r=s.r;G=[];x=6;i=0;s.grid=[];drift=r.uniform(-.05,.05)
         while i<len(t):
             c=t[i]
             if c=='\x01': e=t.index('\x02',i);g=s.word(t[i+1:e]);i=e+1;G.append((x,)+g);x+=g[0].shape[1]+4;continue
+            if c=='\x03': x+=r.uniform(2,34);s.grid.append(x);x+=r.uniform(2,34);i+=1;continue
             if c==' ': x+=r.uniform(40,120) if s.far and r.random()<.6 else r.uniform(14,34);i+=1;continue
             n=0
             while i+n<len(t) and t[i+n]=='0': n+=1
@@ -98,15 +114,18 @@ class Hand:
         for x,a,o in G:
             y=int(up-a.shape[0]+o+drift*x*.5+r.uniform(-1.5,1.5));y=min(max(0,y),C.shape[0]-a.shape[0]);x=int(max(0,x));w=min(a.shape[1],W-x);C[y:y+a.shape[0],x:x+w]=np.maximum(C[y:y+a.shape[0],x:x+w],a[:,:w])
         return C
-def paper(r,C):
+def paper(r,C,grid=()):
     """put the ink on paper: ruled lines, table lines, shade, pen colour, a neighbour's leftovers"""
-    n=np.random.RandomState(r.randrange(2**31));h,w=C.shape;a,b=r.randint(2,14),r.randint(2,14);C=cv2.copyMakeBorder(C,a,b,r.randint(0,14),r.randint(0,14),cv2.BORDER_CONSTANT);h,w=C.shape
+    n=np.random.RandomState(r.randrange(2**31));h,w=C.shape;a,b=r.randint(2,14),r.randint(2,14);lf=r.randint(0,14);C=cv2.copyMakeBorder(C,a,b,lf,r.randint(0,14),cv2.BORDER_CONSTANT);h,w=C.shape
     if r.random()<.45: k=r.randint(1,2);C=cv2.dilate(C,np.ones((k+1,k+1),np.uint8)) if r.random()<.35 else cv2.erode(C,np.ones((2,2),np.uint8))
     P=np.full((h,w),r.uniform(150,248),np.float32)+cv2.resize(n.normal(0,r.uniform(1,9),(3,6)).astype(np.float32),(w,h),interpolation=cv2.INTER_CUBIC)+n.normal(0,r.uniform(.5,4),(h,w));L=np.zeros((h,w),np.float32)
     if r.random()<.5: y=h-r.randint(1,max(2,b+6));cv2.line(L,(0,y),(w,y+r.randint(-3,3)),1.,r.choice([1,1,2]),cv2.LINE_AA)
     if r.random()<.15: y=r.randint(0,a);cv2.line(L,(0,y),(w,y),1.,1,cv2.LINE_AA)
     for x in([r.randint(0,6)] if r.random()<.25 else [])+([w-r.randint(1,7)] if r.random()<.25 else []): cv2.line(L,(x,0),(x+r.randint(-2,2),h),1.,r.choice([1,2]),cv2.LINE_AA)
-    P*=1-L*r.uniform(.12,.6);d=r.uniform(.42,.92);C=cv2.GaussianBlur(C,(0,0),r.uniform(.3,1.1))*(1-n.uniform(0,.35)*np.clip(cv2.resize(n.uniform(0,1,(6,max(2,w//9))).astype(np.float32),(w,h)),0,1));return np.clip(P*(1-C*d),0,255).astype(np.uint8)
+    if grid:
+        tw,le,e=r.choice([1,1,2,2,3]),r.uniform(-3,3),r.random()<.4
+        for x in list(grid)+([w-lf-r.randint(0,4)] if e else []): x=int(x+lf);cv2.line(L,(x,0),(round(x+le),h),1.,tw,cv2.LINE_AA)
+    P*=1-L*r.uniform(.12,.85 if grid else .6);d=r.uniform(.42,.92);C=cv2.GaussianBlur(C,(0,0),r.uniform(.3,1.1))*(1-n.uniform(0,.35)*np.clip(cv2.resize(n.uniform(0,1,(6,max(2,w//9))).astype(np.float32),(w,h)),0,1));return np.clip(P*(1-C*d),0,255).astype(np.uint8)
 IDX={}
 def tidy(a):
     """no dirt or rough paper around the word"""
@@ -116,12 +135,12 @@ def words(k):
         P=pickle.load(open(f'data/bank/words_{l}_{k}.pkl','rb'));[IDX.setdefault(t,[]).append(a) for t,a in P if tidy(a)];WORDS[l]=[(t,) for t in sorted({t for t,_ in P if t in IDX})]
 def make(r,B,W,t=None):
     for _ in range(20):
-        s=t or text(r)
+        s=t or (cells(r) if CELLS else text(r))
         if t is None and r.random()<HD: s=s.translate(DEV)
         u=''.join(x.split('\x02')[-1] for x in s.split('\x01'));al=any(c.isalpha() and c!='x' for c in u);w=r.choice(W[1] if al else W[0]);D=B[w];s=s if all(not c.isalpha() or c in D or c in 'xX' for c in u) else None
         if not s: continue
-        C=Hand(r,B,w).line(s)
-        if C is not None and C.shape[1]<1500: return paper(r,C),s.replace('\x01','').replace('\x02','')
+        H=Hand(r,B,w);C=H.line(s)
+        if C is not None and C.shape[1]<1700: return paper(r,C,H.grid),' '.join(s.replace('\x01','').replace('\x02','').replace('\x03',' ').split())
 if __name__=="__main__":
     if len(sys.argv)>5: HD=float(sys.argv[5])
     from shard import Writer;k,o,n,sd=sys.argv[1],sys.argv[2],int(sys.argv[3]),int(sys.argv[4]);r=random.Random(sd);B=load_bank(k);W=[sorted(B),sorted(w for w in B if sum(c.isalpha() for c in B[w])>=20)];S=Writer(o);words(k)
