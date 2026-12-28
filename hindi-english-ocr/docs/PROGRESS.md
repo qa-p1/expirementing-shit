@@ -330,3 +330,10 @@ Best scores so far on almost every exam (Max, before round 3 / step 8,000 / step
 - Older versions of the big reader are worse partners than Fast. A stronger pull of the word list (.35, .5) makes things worse.
 - **Capitals**: on quick English, lines in all capitals had 19.7% wrong letters, ordinary lines 6.6%. NIST SD19 sorted by writer gives real letters of 2,882 people (before: 232 with enough letters). The pictures have no labels, but everybody wrote each letter once, so the reader's odds plus a one-to-one match label them (`src/sd19.py`, 108,834 of 133,313 letters kept). `CAPS=1 src/bills.py`: 89,596 lines, new exam `hx_caps` with other writers. The general bill lines were made again with these letters (90,000).
 - Many of the largest "errors" on quick English are the exam's own (two lines swapped, sideways words, wrong spelling), as on the page exams.
+
+### The phone version, four times quicker
+On a hard photo (patterned background, 128 found pieces over two passes) Max took 26.8 s on one slow server core, now 7.1 s; Mini Pini 16.7 to 5.7 s.
+- **Fast reads everything first.** Pieces it is at least 95% sure about in every word are final; only the others go to the bigger reader (`src/cascade.py`: no loss at .95 on eight exams, 30 to 45% of printed words and bill lines skip the big reader, almost none of the messy ones).
+- The check for a pattern in the background, the tilt and "which way is up" now use Fast only, before any slow reading. Pattern pieces are never sent to the big reader.
+- A second worker reads on another core (no special browser permission needed). It receives the weights from the first one, so nothing is downloaded twice. The first worker must pause between pieces, or it never hears the answers.
+- 24 printed bills on the phone version with Max: shape, total, GSTIN, date, shop, phone 24/24, cells 97.1%.

@@ -32,6 +32,7 @@ def likely(L, y):
     return np.logaddexp(a[-1], a[-2]) if S > 1 else a[-1]
 
 
+SURE = .95
 class Reader:
     def __init__(s, onnx, words=None, threads=2, partner=None):
         s.p = sess(partner, threads) if partner else None; s.s = sess(onnx, threads); base = re.sub(r'(_int8|_fp16)?\.onnx$', '', onnx)
@@ -41,21 +42,22 @@ class Reader:
         k = P.argmax(1); T = [i for i, a in enumerate(k) if a and (i == 0 or a != k[i - 1])]; g = ''.join(s.c[k[i]] for i in T); q = [float(P[i, k[i]]) for i in T]
         return g, s.lex(P, s.c) if s.lex and q and min(q) < .97 else g, T, q
 
-    def __call__(s, im):
-        """-> text, confidence, [(word, x0 share, x1 share, confidence)]"""
+    def __call__(s, im, small=False, Q=None):
+        """-> text, confidence, [(word, x0 share, x1 share, confidence)]. small: only the small reader, which also leaves its odds in s.q, to be given back as Q"""
         if im.ndim == 3: im = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)
         if im.shape[1]*48<40*im.shape[0]: n=int((56-im.shape[1]*48/im.shape[0])/2*im.shape[0]/48)+1; im=cv2.copyMakeBorder(im,0,0,n,n,cv2.BORDER_CONSTANT,value=int(np.percentile(im,85)))      # a lone mark needs paper around it
         w = max(8, min(2400, round(im.shape[1] * 48 / im.shape[0])))
         im = cv2.resize(im, (w, 48), interpolation=cv2.INTER_AREA if im.shape[0] > 48 else cv2.INTER_CUBIC)
         im = cv2.copyMakeBorder(im, 0, 0, 0, (-w) % 8 + 8, cv2.BORDER_CONSTANT, value=127)
-        x = {'x': ((im.astype(np.float32) / 255 - .5) / .5)[None, None]}; P = s.s.run(None, x)[0][0][:w // 4 + 1].astype(np.float64)
-        g, t, T, q = s.decode(P)
+        x = {'x': ((im.astype(np.float32) / 255 - .5) / .5)[None, None]}; n = w // 4 + 1; quick = False
+        if s.p:                                        # the small reader goes first: what it is sure about is not read again
+            Q = s.p.run(None, x)[0][0][:n].astype(np.float64) if Q is None else Q; g2, t2, T2, q2 = s.decode(Q); quick = small or bool(q2) and min(q2) >= SURE; s.q = Q
+        P = Q if quick else s.s.run(None, x)[0][0][:n].astype(np.float64); g, t, T, q = (g2, t2, T2, q2) if quick else s.decode(P)
         if not g.strip(): return '', 0., []
         W = []
         for m in re.finditer(r'\S+', g):
             i, j = m.start(), m.end() - 1; W.append([m.group(), max(0, T[i] - 1.5) / len(P), min(len(P), T[j] + 2.5) / len(P), min(q[i:j + 1])])
-        if s.p:                                        # a second, smaller reader gives its opinion; where they differ, both judge every proposal
-            Q = s.p.run(None, x)[0][0][:len(P)].astype(np.float64); g2, t2, _, _ = s.decode(Q)
+        if s.p and not quick:                          # where the two readers differ, both judge every proposal
             if g2.strip() and t2 != t:
                 k = .25 if re.search('[\u0900-\u097f]', g) else .7; L = [np.log(np.maximum(z, 1e-6)) for z in (P, Q)]
                 t = max(dict.fromkeys([t, t2, g, g2]), key=lambda c: likely(L[0], [s.i[a] for a in c]) + k * likely(L[1], [s.i[a] for a in c]) + (1 + k) * .2 * sum(s.lex.word(z) for z in c.split() if s.lex))
@@ -424,8 +426,10 @@ class MiniPini:
         turned = lambda b: abs(b[3][:, 1].max() - b[3][:, 1].min()) > 1.6 * abs(b[3][:, 0].max() - b[3][:, 0].min())
         L = [b for b in B if max(b[1]) > 2.5 * min(b[1])] or B
         if sum(map(turned, L)) > .6 * len(L): im = cv2.rotate(im, cv2.ROTATE_90_CLOCKWISE); info['turned'] = 90; B = s.det(im); L = [b for b in B if max(b[1]) > 2.5 * min(b[1])] or B
-        L = sorted(L, key=lambda b: -b[1][0])[:7]; up = dn = 0
-        for b in L: c = crop(im, b); up += s.read(c)[1]; dn += s.read(cv2.rotate(c, cv2.ROTATE_180))[1]
+        L = sorted(L, key=lambda b: -b[1][0])[:7]; up = dn = 0; read = (lambda c: s.read(c, True)) if getattr(s.read, 'p', None) else s.read
+        for i, b in enumerate(L):
+            c = crop(im, b); up += read(c)[1]; dn += read(cv2.rotate(c, cv2.ROTATE_180))[1]
+            if i and up > dn * 1.25: break                                 # clearly the right way up
         if dn > up * 1.08: im = cv2.rotate(im, cv2.ROTATE_180); info['turned'] = (info.get('turned', 0) + 180) % 360; B = s.det(im)
         t = med([b[2] for b in B if b[1][0] > 3 * b[1][1]])
         if abs(t) > .6: im = rotate(im, t); info['tilt_fixed'] = round(t, 1); B = s.det(im)
@@ -439,13 +443,26 @@ class MiniPini:
         im, B, info = s.upright(im); S = []; _, C, Q, _ = cv2.QRCodeDetector().detectAndDecodeMulti(im); codes = [t for t in (C or ()) if t]
         Q = [q.reshape(-1, 1, 2).astype(np.float32) for q in (Q if Q is not None else ())]; inq = lambda x, y: any(cv2.pointPolygonTest(q, (float(x), float(y)), True) > -6 for q in Q); B = [b for b in B if not inq(*b[0])]
         for again in (0, 1):
-            S = []
-            for b in B:
-                t, c, w = s.read(crop(im, b))
+            S = []; Q = {}
+            if getattr(s.read, 'p', None):                                 # find a pattern in the background, and the true tilt, before the slow reading
+                for i, b in enumerate(B):
+                    t, c, w = s.read(crop(im, b), True); Q[i] = s.read.q
+                    if t.strip() and c > .3: S.append(Seg(b, tidy(t), c, w)); S[-1].i = i
+                D = decor(S)
+                if D:
+                    info['pattern_ignored'] = len(D); a = 0 if again else lean([g for j, g in enumerate(S) if j not in D])
+                    if abs(a) >= 1: im = rotate(im, a); info['tilt_fixed'] = round(info.get('tilt_fixed', 0) + a, 1); B = s.det(im); continue
+                gone = {S[j].i for j in D}; S = []
+            else: gone = ()
+            for i, b in enumerate(B):
+                if i in gone: continue
+                t, c, w = s.read(crop(im, b), False, Q[i]) if Q else s.read(crop(im, b))
                 if t.strip() and c > .3: S.append(Seg(b, tidy(t), c, w))
             D = decor(S); S = [g for j, g in enumerate(S) if j not in D]
-            if again or not D: break
-            info['pattern_ignored'] = len(D); a = lean(S)                 # the pattern may have fooled the straightening
+            if not D: break
+            info['pattern_ignored'] = info.get('pattern_ignored', 0) + len(D)
+            if again or Q: break
+            a = lean(S)                 # the pattern may have fooled the straightening
             if abs(a) < 1: break
             im = rotate(im, a); info['tilt_fixed'] = round(info.get('tilt_fixed', 0) + a, 1); B = s.det(im)
         G = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY); K = boxes_to_tick(G, med([g.h for g in S], 20) * .7) if S else []; K = [k for k in K if not inq(k[0] + k[2] / 2, k[1] + k[2] / 2)]

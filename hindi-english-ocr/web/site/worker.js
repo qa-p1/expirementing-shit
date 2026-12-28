@@ -5,6 +5,7 @@ ort.env.wasm.wasmPaths = { wasm: new URL('ort-wasm-simd-threaded.wasm', location
 
 const say = (type, data) => postMessage({ type, ...data });
 const store = {};
+const PARTNER = { max: 'fast', best: 'fast' }; // Fast reads everything first; what it is not sure about goes to the bigger reader, and where the two differ both judge every proposal
 let chars, words;
 
 async function bytes(url, label) {
@@ -26,12 +27,31 @@ async function bytes(url, label) {
 
 async function session(name) {
   if (!store[name]) {
-    if (name !== 'det') for (const k of Object.keys(store)) if (k !== 'det') { await store[k].release?.(); delete store[k]; } // one reader in memory at a time: phones have little
+    if (name !== 'det') for (const k of Object.keys(store)) if (k !== 'det' && k !== PARTNER[name] && PARTNER[k] !== name) { await store[k].release?.(); delete store[k]; } // only the reader in use (and its partner) stays in memory: phones have little
     const b = await bytes(name + '.onnx', name === 'det' ? 'line finder' : 'reader');
     store[name] = await ort.InferenceSession.create(b, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+    if (name !== 'det') lend(name, b);
   }
   return store[name];
 }
+
+/* A second worker reads every other piece on another processor core. It gets the reader's bytes from here, so nothing is downloaded twice.
+   If it cannot start or fails, this worker reads everything itself. */
+let mate = null; const asks = new Map(), HELPER = self.name === 'mate';
+function lend(name, b) {
+  if (HELPER || mate === false || (navigator.hardwareConcurrency || 1) < 4) return;
+  try {
+    if (!mate) {
+      mate = new Worker('worker.js', { name: 'mate' });
+      const stop = () => { mate && mate.terminate(); mate = false; asks.forEach(f => f(null)); asks.clear(); };
+      mate.onerror = e => { e.preventDefault?.(); stop(); };
+      mate.onmessage = e => { if (e.data.fail) return stop(); const f = asks.get(e.data.ask); asks.delete(e.data.ask); f && f(e.data.r); };
+    }
+    mate.postMessage({ lend: name, b }, [b.buffer]);
+  } catch { mate = false; }
+}
+let asked = 0;
+const ask = (s, model) => new Promise(ok => { const k = ++asked; asks.set(k, ok); mate.postMessage({ ask: k, s, model }); });
 
 async function lists() {
   if (words) return;
@@ -267,19 +287,35 @@ function likely(p, T, C, s) { // how well a text fits what a reader saw (log pro
   }
   return S > 1 ? add(A[S - 1], A[S - 2]) : A[0];
 }
-const PARTNER = { max: 'fast' }; // Max asks Fast for a second opinion; where they differ, both judge every proposal
-async function read(im, b, model, flip) {
-  const { o, W, P } = strip(im, b, flip), x = () => ({ x: new ort.Tensor('float32', o, [1, 1, 48, P]) }), s = await session(model), out = (await s.run(x())).p, C = out.dims[2], T = Math.min(out.dims[1], (W >> 2) + 1), p = out.data;
-  const d = decode(p, T, C); let text = d.text; if (!d.g.trim()) return { text: '', conf: 0, unsure: [] };
-  if (PARTNER[model]) {
-    const q = (await (await session(PARTNER[model])).run(x())).p.data, e = decode(q, T, C);
-    if (e.g.trim() && e.text !== d.text) {
-      const w = /[\u0900-\u097f]/.test(d.g) ? .25 : .7; let best = -Infinity;
-      for (const c of new Set([d.text, e.text, d.g, e.g])) { const v = likely(p, T, C, c) + w * likely(q, T, C, c) + (1 + w) * .2 * c.split(/\s+/).filter(Boolean).reduce((z, k) => z + prior(k), 0); if (v > best) { best = v; text = c; } }
+const SURE = .95;
+const read = (im, b, model, flip) => readStrip(strip(im, b, flip), model);
+const pause = () => new Promise(ok => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); ok(); }; c.port2.postMessage(0); });
+async function share(L, model, note) { // two workers take the next unread piece in turn
+  const R = []; let i = 0, n = 0;
+  const work = async far => {
+    while (i < L.length && (!far || mate)) {
+      const k = i++; R[k] = (far && await ask(L[k], model)) || await readStrip(L[k], model); n++; if (note) say('reading', { done: n, all: L.length });
+      if (!far) await pause(); // lets the other worker's answers in
     }
+  };
+  await Promise.all(mate && L.length > 3 ? [work(true), work(false)] : [work(false)]);
+  return R;
+}
+async function readStrip(s, model) {
+  const { o, W, P } = s, run = async m => (await (await session(m)).run({ x: new ort.Tensor('float32', o, [1, 1, 48, P]) })).p;
+  let e = null, q = null, d, p, T, C;
+  if (PARTNER[model]) { // the small reader goes first: what it is sure about is not read again
+    C = chars.length; T = Math.min(P >> 2, (W >> 2) + 1); q = s.q || (await run(PARTNER[model])).data; e = decode(q, T, C);
+  }
+  const quick = e && e.g.trim() && Math.min(...e.wl) >= SURE;
+  if (quick) { d = e; p = q; } else { const z = await run(model); C = z.dims[2]; T = Math.min(z.dims[1], (W >> 2) + 1); p = z.data; d = decode(p, T, C); }
+  let text = d.text; if (!d.g.trim()) return { q: PARTNER[model] ? null : p, text: '', conf: 0, unsure: [] };
+  if (e && !quick && e.g.trim() && e.text !== d.text) { // where the two differ, both judge every proposal
+    const w = /[\u0900-\u097f]/.test(d.g) ? .25 : .7; let best = -Infinity;
+    for (const c of new Set([d.text, e.text, d.g, e.g])) { const v = likely(p, T, C, c) + w * likely(q, T, C, c) + (1 + w) * .2 * c.split(/\s+/).filter(Boolean).reduce((z, k) => z + prior(k), 0); if (v > best) { best = v; text = c; } }
   }
   const U = text.split(' ');
-  return { text: fixdate(text.replace(/\s+/g, ' ').trim()), conf: d.conf, unsure: U.length === d.wl.length ? U.filter((w, i) => d.wl[i] < .45 && w.length > 1) : [] };
+  return { q: PARTNER[model] ? null : p, text: fixdate(text.replace(/\s+/g, ' ').trim()), conf: d.conf, unsure: U.length === d.wl.length ? U.filter((w, i) => d.wl[i] < .45 && w.length > 1) : [] };
 }
 
 /* ---------- layout ---------- */
@@ -691,8 +727,10 @@ async function scan(im, model) {
   if (!B.length) return { blocks: [], text: '', unsure: [], ms: performance.now() - t0, turned: 0, lines: 0 };
   const L0 = B.filter(b => Math.max(b.w, b.h) > 2.5 * Math.min(b.w, b.h));
   if (L0.filter(turned).length > .6 * L0.length && L0.length) { im = turn(im, 1); q = 1; B = await detect(im); }
-  let up = 0, dn = 0;
-  for (const b of long(B).sort((a, c) => c.w - a.w).slice(0, 5)) { up += (await read(im, b, model, false)).conf; dn += (await read(im, b, model, true)).conf; }
+  let up = 0, dn = 0, tried = 0;
+  for (const b of long(B).sort((a, c) => c.w - a.w).slice(0, 5)) {
+    const m = PARTNER[model] || model; up += (await read(im, b, m, false)).conf; dn += (await read(im, b, m, true)).conf; if (++tried > 1 && up > dn * 1.25) break; // clearly the right way up
+  }
   if (dn > up * 1.08) { im = turn(im, 2); q = (q + 2) % 4; B = await detect(im); }
   let t = med(B.filter(b => b.w > 3 * b.h).map(b => b.t));
   if (Math.abs(t) > .0105) { im = level(im, t); B = await detect(im); t = med(B.filter(b => b.w > 3 * b.h).map(b => b.t)); }
@@ -700,15 +738,25 @@ async function scan(im, model) {
   for (let again = 0; again < 2; again++) {
   slope = slopes(B, im.w, im.h); S = []; unsure = []; lost = 0;
   B.sort((a, b) => a.cy - b.cy);
+  const seg = (b, r) => { const x = b.cx, y = b.cy - slope((b.cx + im.w / 2) / 2, b.cy) * (b.cx - im.w / 2); return { x0: x - b.w / 2, x1: x + b.w / 2, cy: y, h: b.h, text: tidy(r.text), conf: r.conf, b, un: r.unsure }; };
+  let L = null;
+  if (PARTNER[model]) { // find a pattern in the background, and the true tilt, before the slow reading
+    L = B.map(b => strip(im, b, false)); const G = await share(L, PARTNER[model]); L.forEach((s, i) => { s.q = G[i].q; }); const S1 = G.map((r, i) => r.text && r.conf > .3 ? seg(B[i], r) : null).filter(Boolean), D = decor(S1), gone = new Set([...D].map(j => S1[j].b));
+    if (D.size) {
+      ignored = D.size; const a = again ? 0 : lean(S1.filter((_, j) => !D.has(j)));
+      if (Math.abs(a) >= .0175) { im = level(im, a); B = await detect(im); continue; }
+      L = L.filter((_, i) => !gone.has(B[i])); B = B.filter(b => !gone.has(b));
+    }
+  }
+  const got = await share(L || B.map(b => strip(im, b, false)), model, true);
   for (let i = 0; i < B.length; i++) {
-    const b = B[i], r = await read(im, b, model, false);
+    const b = B[i], r = got[i];
     if (!(r.text && r.conf > .3) && b.w > 5 * b.h) lost++;
-    if (r.text && r.conf > .3) { const x = b.cx, y = b.cy - slope((b.cx + im.w / 2) / 2, b.cy) * (b.cx - im.w / 2); S.push({ x0: x - b.w / 2, x1: x + b.w / 2, cy: y, h: b.h, text: tidy(r.text), conf: r.conf, b, un: r.unsure }); }
-    say('reading', { done: i + 1, all: B.length });
+    if (r.text && r.conf > .3) S.push(seg(b, r));
   }
   const D = decor(S); S = S.filter((_, j) => !D.has(j));
-  if (again || !D.size) break;
-  ignored = D.size; const a = lean(S); if (Math.abs(a) < .0175) break; // the pattern may have fooled the straightening
+  if (!D.size) break; ignored += D.size; if (again || L) break;
+  const a = lean(S); if (Math.abs(a) < .0175) break; // the pattern may have fooled the straightening
   im = level(im, a); B = await detect(im);
   }
   S.forEach(g => unsure.push(...g.un)); flatten(S);
@@ -721,10 +769,18 @@ async function scan(im, model) {
   return { blocks, text: L.join('\n'), bill: F, ignored, unsure: [...new Set(unsure)], turned: q, lines: S.length, lost, ms: performance.now() - t0 };
 }
 
-onmessage = async e => {
+let line = Promise.resolve();
+if (HELPER) onmessage = e => { line = line.then(async () => { // one job after the other
+  const { lend: name, b, ask: k, s, model } = e.data;
+  try {
+    if (name) { await lists(); for (const q of Object.keys(store)) if (q !== PARTNER[name] && PARTNER[q] !== name) { await store[q].release?.(); delete store[q]; } store[name] = await ort.InferenceSession.create(b, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }); }
+    else postMessage({ ask: k, r: await readStrip(s, model) });
+  } catch { postMessage({ fail: true }); }
+}); };
+else onmessage = async e => {
   const { id, w, h, buf, model } = e.data;
   try {
-    await lists(); await session('det'); await session(model);
+    await lists(); await session('det'); await session(model); if (PARTNER[model]) await session(PARTNER[model]);
     say('ready', {});
     say('done', { id, result: await scan({ w, h, d: new Uint8ClampedArray(buf) }, model) });
   } catch (x) { say('error', { id, message: String(x && x.message || x) }); }

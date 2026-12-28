@@ -109,14 +109,19 @@ def pen(h,w): return np.zeros((h,w),np.float32)
 class Hand:
     """one person's writing for one line"""
     def __init__(s,r,B,w):
-        s.r=r;s.d=B[w];m=[x[1] for c in '0123456789' for x in s.d[c][:2]];s.t=float(np.clip(np.median([(a>110).sum()/max(1,cv2.countNonZero(cv2.morphologyEx((a>110).astype(np.uint8),cv2.MORPH_GRADIENT,np.ones((3,3),np.uint8))))*2.6 for a in m]),2,6));s.wave=r.random()<.35;s.far=r.random()<.25;s.gap=r.uniform(-3,7);s.sc=r.uniform(.8,1.12);s.sq=r.uniform(.78,1.08);s.air=(r.choice([0,r.uniform(0,20),r.uniform(10,70)]) if DATES else 0);s.tiny=DATES and r.random()<.4;s.lift=r.uniform(-.1,.55);s.tz=r.uniform(.4,.75)
+        s.r=r;s.d=B[w];m=[x[1] for c in '0123456789' for x in s.d[c][:2]];s.t=float(np.clip(np.median([(a>110).sum()/max(1,cv2.countNonZero(cv2.morphologyEx((a>110).astype(np.uint8),cv2.MORPH_GRADIENT,np.ones((3,3),np.uint8))))*2.6 for a in m]),2,6));s.wave=r.random()<.35;s.far=r.random()<.25;s.gap=r.uniform(-3,7);s.sc=r.uniform(.8,1.12);s.sq=r.uniform(.78,1.08);s.air=(r.choice([0,r.uniform(0,20),r.uniform(10,70)]) if DATES else 0);s.tiny=DATES and r.random()<.4;s.lift=r.uniform(-.1,.55);s.bar=TIGHT and r.random()<.5;s.tz=r.uniform(.4,.75)
         if CAPS:s.gap=r.uniform(-5,9);s.sq=r.uniform(.7,1.1)
         if TIGHT:s.gap=r.uniform(-9,3);s.far=False;s.sq=r.uniform(.62,1.02);s.tiny=r.random()<.25;s.over=r.uniform(0,9)
+    def barred(s,a):
+        """a 7 with a stroke through its stem, the way much of India and Europe writes it"""
+        r=s.r;h,w=a.shape;p=round(h*.16);a=cv2.copyMakeBorder(a,0,0,p,p,cv2.BORDER_CONSTANT);y=round(h*r.uniform(.42,.62));x=np.where(a[y]>90)[0]
+        if not len(x):return a
+        m=float(x.mean());l=h*r.uniform(.18,.42);q=h*r.uniform(.16,.45);k=h*r.uniform(-.16,.08);cv2.line(a,(int(max(1,m-l)),int(y-k)),(int(min(a.shape[1]-2,m+q)),int(y+k)),255,max(1,round(s.t*r.uniform(.6,1.1))),cv2.LINE_AA);z=np.where((a>60).any(0))[0];return a[:,z[0]:z[-1]+1]
     def glyph(s,c):
         """ink map and the height of its foot above the line"""
         r=s.r
         if c in s.d:
-            o,a=r.choice(s.d[c]);f=s.sc*r.uniform(.93,1.07)*(s.tz if s.tiny and c=='0' else 1.);o-=(s.lift*(1-f/s.sc)*40/max(f,.1) if s.tiny and c=='0' else 0);return cv2.resize(a,(max(3,round(a.shape[1]*f*s.sq)),max(6,round(a.shape[0]*f))),interpolation=cv2.INTER_AREA).astype(np.float32)/255,round(o*f)
+            o,a=r.choice(s.d[c]);a=s.barred(a) if c=='7' and s.bar else a;f=s.sc*r.uniform(.93,1.07)*(s.tz if s.tiny and c=='0' else 1.);o-=(s.lift*(1-f/s.sc)*40/max(f,.1) if s.tiny and c=='0' else 0);return cv2.resize(a,(max(3,round(a.shape[1]*f*s.sq)),max(6,round(a.shape[0]*f))),interpolation=cv2.INTER_AREA).astype(np.float32)/255,round(o*f)
         t=max(1,round(s.t));H=40*s.sc;j=lambda v:r.uniform(-v,v);L=lambda im,P:cv2.polylines(im,[np.int32([[round(x*8),round(y*8)] for x,y in P])],False,1.,t,cv2.LINE_AA,3)
         if c in '.,': im=pen(int(t*3+6),int(t*2+6));y=3+t;L(im,[(3+t/2,y),(3+t/2+(j(1) if c=='.' else -t*.8),y+(j(1) if c=='.' else t*1.8+2))]);return im,round((1 if c=='.' else 8)*s.sc)
         if c=='/' and CELLS:
@@ -188,13 +193,13 @@ def make(r,B,W,t=None):
     for _ in range(20):
         s=t or (caps(r) if CAPS else shop(r) if SHOP else tight(r) if TIGHT else dates(r) if DATES else cells(r) if CELLS else text(r))
         if t is None and r.random()<HD: s=s.translate(DEV)
-        u=''.join(x.split('\x02')[-1] for x in s.split('\x01'));al=any(c.isalpha() and c!='x' for c in u);w=r.choice(W[1] if al else W[0]);D=B[w];s=s if all(not c.isalpha() or c in D or c in 'xX' for c in u) else None
+        u=''.join(x.split('\x02')[-1] for x in s.split('\x01'));al=any(c.isalpha() and c!='x' for c in u);w=r.choice(W[1] if al else W[2] if TIGHT and r.random()<.35 else W[0]);D=B[w];s=s if all(not c.isalpha() or c in D or c in 'xX' for c in u) else None
         if not s: continue
         H=Hand(r,B,w);C=H.line(s)
         if C is not None and C.shape[1]<1700: return paper(r,C,H.grid),' '.join(s.replace('\x01','').replace('\x02','').replace('\x03',' ').split())
 if __name__=="__main__":
     if len(sys.argv)>5: HD=float(sys.argv[5])
-    from shard import Writer;k,o,n,sd=sys.argv[1],sys.argv[2],int(sys.argv[3]),int(sys.argv[4]);r=random.Random(sd);B=load_bank(k);W=[sorted(B),sorted(w for w in B if sum(c.isalpha() for c in B[w])>=20)];S=Writer(o);words(k)
+    from shard import Writer;k,o,n,sd=sys.argv[1],sys.argv[2],int(sys.argv[3]),int(sys.argv[4]);r=random.Random(sd);B=load_bank(k);W=[sorted(B),sorted(w for w in B if sum(c.isalpha() for c in B[w])>=20)];W.append([w for w in W[0] if w[1]=='c'] or W[0]);print('cvl',len(W[2]));S=Writer(o);words(k)
     if CAPS:import re;VO[:]=[w for w in {re.sub(r'[^a-z]','',x.lower()) for l in open('data/en.txt',encoding='utf8') for x in l.split()} if 2<=len(w)<=13];VO.sort();print('words',len(VO))
     if SHOP:
         for a,b in pickle.load(open('data/bank/words_shop_t.pkl','rb')):IDX.setdefault('~'+a,[]).append(b);SW.append(a)
