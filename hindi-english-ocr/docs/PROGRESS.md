@@ -216,3 +216,35 @@ Reading each line several times in different sizes and slants and combining the 
 ### Gentle run (L4, 70 minutes, 3.2 units, learning rate 1.5e-4 from the averaged weights)
 Letters wrong in %, version 1 / trial / gentle: Hindi page lines 9.19 / 3.90 / 4.19, English page lines 5.40 / 2.67 / 2.83, bill lines 7.71 / 2.66 / 2.83, numbers 4.87 / 1.43 / 1.70, cells 10.65 / not measured / 1.92, English new writers 8.15 / 8.9 / 8.48, known Hindi hand 3.55 / 4.03 / 3.83, printed Hindi words 0.33 / 0.85 / 0.55.
 Whole private bills (phone size): 69 of 76 rows, 16 of 20 bills completely right. Printed test bills 96.2% of cells, all fields right on 24 of 24. Composed bills 351 of 367 rows, 47 totals proven, 0 wrong. This reader is used from now on; the small Fast reader is being trained from it.
+
+## Round 3 of version 2: goals, written down before any training
+The owner allows 60 more units. The goals are set high on purpose: about 60% fewer mistakes than the gentle run, so that falling a little short still halves them.
+
+| Letters wrong, % (locked tests) | Now | Goal | Half of now |
+|---|---|---|---|
+| English handwritten page lines | 2.83 | 1.1 | 1.4 |
+| Hindi handwritten page lines | 4.19 | 1.7 | 2.1 |
+| Quick English notes, new writers (24 broken lines removed) | 7.84 (phone size) | 3.1 | 3.9 |
+| Messy English with crossed-out words | 5.17 | 2.1 | 2.6 |
+| Dates | 11.78 | 4 | 5.9 |
+| Handwritten numbers | 1.70 | 0.7 | 0.85 |
+| Bill lines | 2.83 | 1.1 | 1.4 |
+| Private bills completely right | 16 of 20 | 20 of 20 | 18 of 20 |
+
+- English test repaired: 24 of its 1,898 lines (1.3%) had two rows of writing under one line number, so the answer mixed the words of both. Without them the same reader scores 7.84 instead of 8.65. Old scores in this file still include them.
+- What is left in that test: 0.2 points are spaces, 1.0 capital against small letters, 0.9 punctuation; 5.7 are really wrong letters and digits.
+- The reader makes 0.9% mistakes on the training pages of that same collection and 7.8% on its test pages: it needs more different writers, not more repetition.
+
+### New Fast reader (L4, 150 minutes, about 6.9 units, taught by the gentle run's big reader), 4.1 MB
+| | Old Fast | New Fast |
+|---|---|---|
+| Private bills completely right | 8 of 20 | 15 of 20 |
+| Rows right on them | 57 of 76 | 68 of 76 |
+| Handwritten numbers right, known / new suppliers | 66% / 64% | 91% / 79% |
+| Printed test bills, cells right (phone) | 96.0% | 96.5% |
+
+### New data for round 3
+- SSL-HWD (Apache 2.0): 265,000 single words of 795 writers plus 41,000 numbers and dates, read straight out of the 14.5 GB archive (`src/webzip.py`, `src/sslhwd.py`, `src/sslnum.py`). 40 more writers are exam only (`hx_ssl`: big reader 2.71, Fast before 2.93). Traps: some words are cut out sideways and one or more writers have answers shifted against their pictures; `src/sslclean.py` removes them. The exam is therefore a little easier than life.
+- About 3,600 real phone photos of handwriting, nearly every one from another person (Hugging Face `arnaudstiegler/reddit_handwriting`), cut into lines (`src/redlines.py`). They have no answers; a big open vision model is being tested as a teacher (`src/teach.py`).
+- Looked at and not used: `printed-handwritten-ocr` (Vietnamese fonts and IAM lines that are in the exam), several copies of GNHK and IAM, synthetic sets.
+- `src/train.py --deep 6x336`: extra depth for the biggest model. It starts by adding exactly nothing (difference 0.0), 24.1 million weights, 48 MB as fp16.

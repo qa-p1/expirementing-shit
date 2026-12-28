@@ -3,16 +3,37 @@ import sys,os,time,math,glob,random,argparse,json,copy; sys.path.insert(0,os.pat
 import torch,torch.nn as nn,torch.nn.functional as F
 from shard import *
 P=argparse.ArgumentParser(); A=P.add_argument
-A('--root',default='.'); A('--init'); A('--hf',default='models/PP-OCRv6_small_rec_st'); A('--out',default='run'); A('--steps',type=int,default=1000); A('--minutes',type=float,default=1e9); A('--px',type=int,default=48*320*256); A('--lr',type=float,default=1e-3); A('--workers',type=int,default=4); A('--mix',default=''); A('--eval_every',type=int,default=1000); A('--warm',type=int,default=300); A('--wd',type=float,default=.02); A('--teacher',default=''); A('--resume',action='store_true'); A('--bb_lr',type=float,default=.5); A('--t_hf',default='models/PP-OCRv6_medium_rec_st'); A('--kd',type=float,default=1.)
+A('--root',default='.'); A('--init'); A('--hf',default='models/PP-OCRv6_small_rec_st'); A('--out',default='run'); A('--steps',type=int,default=1000); A('--minutes',type=float,default=1e9); A('--px',type=int,default=48*320*256); A('--lr',type=float,default=1e-3); A('--workers',type=int,default=4); A('--mix',default=''); A('--eval_every',type=int,default=1000); A('--warm',type=int,default=300); A('--wd',type=float,default=.02); A('--teacher',default=''); A('--resume',action='store_true'); A('--bb_lr',type=float,default=.5); A('--t_hf',default='models/PP-OCRv6_medium_rec_st'); A('--kd',type=float,default=1.); A('--deep',default=''); A('--deep_lr',type=float,default=4.)
 def charset(root='.'): return open(f'{root}/data/charset.txt',encoding='utf8').read().rstrip('\n')
+class Block(nn.Module):
+    """look at neighbours (depth-wise conv), then at the whole line (attention), then think (mlp)"""
+    def __init__(s,d,h,drop=.1):
+        super().__init__(); s.h=h; s.n0=nn.LayerNorm(d); s.c=nn.Conv1d(d,d,9,padding=4,groups=d); s.n1=nn.LayerNorm(d); s.q=nn.Linear(d,3*d); s.o=nn.Linear(d,d); s.n2=nn.LayerNorm(d); s.f1=nn.Linear(d,4*d); s.f2=nn.Linear(4*d,d); s.drop=nn.Dropout(drop)
+    def forward(s,x):
+        x=x+s.c(s.n0(x).transpose(1,2)).transpose(1,2); b,t,d=x.shape; q,k,v=s.q(s.n1(x)).view(b,t,3,s.h,d//s.h).permute(2,0,3,1,4).unbind(0)
+        if torch.onnx.is_in_onnx_export(): z=((q@k.transpose(-1,-2))*((d//s.h)**-.5)).softmax(-1)@v
+        else: z=F.scaled_dot_product_attention(q,k,v)
+        x=x+s.drop(s.o(z.transpose(1,2).reshape(b,t,d))); return x+s.drop(s.f2(F.gelu(s.f1(s.n2(x)))))
+class Deep(nn.Module):
+    """extra depth for the biggest model: starts by adding nothing, so training begins at the smaller model's quality"""
+    def __init__(s,c,d,k,n):
+        super().__init__(); s.i=nn.Linear(c,d); s.b=nn.ModuleList(Block(d,d//48) for _ in range(k)); s.n=nn.LayerNorm(d); s.o=nn.Linear(d,n); nn.init.zeros_(s.o.weight); nn.init.zeros_(s.o.bias)
+    def forward(s,f):
+        x=s.i(f)
+        for b in s.b: x=b(x)
+        return s.o(s.n(x))
+def deepof(sd):
+    """size of the extra part in a saved model, e.g. 6x384, or nothing"""
+    return f"{1+max(int(k.split('.')[2]) for k in sd if k.startswith('deep.b.'))}x{sd['deep.i.weight'].shape[0]}" if 'deep.i.weight' in sd else ''
 class Net(nn.Module):
-    def __init__(s,hf,n):
+    def __init__(s,hf,n,deep=''):
         super().__init__(); from transformers import AutoConfig,AutoModelForTextRecognition as M
         m=M.from_pretrained(hf) if os.path.exists(hf+'/model.safetensors') else M.from_config(AutoConfig.from_pretrained(hf)); s.bb=m.model.backbone; s.enc=m.head.encoder; s.fc=nn.Linear(m.config.hidden_size,n); s.drop=nn.Dropout(.15)
-        nn.init.normal_(s.fc.weight,std=.02); nn.init.zeros_(s.fc.bias)
+        nn.init.normal_(s.fc.weight,std=.02); nn.init.zeros_(s.fc.bias); s.deep=None
+        if deep: k,d=map(int,deep.split('x')); s.deep=Deep(m.config.backbone_config.block_configs[-1][-1][2],d,k,n)
     def forward(s,x):
         if x.shape[1]==1: x=x.expand(-1,3,-1,-1)
-        f=s.bb(x).feature_maps[-1]; f=F.avg_pool2d(f,(3,1)); return s.fc(s.drop(s.enc(f).last_hidden_state))
+        f=s.bb(x).feature_maps[-1]; f=F.avg_pool2d(f,(3,1)); o=s.fc(s.drop(s.enc(f).last_hidden_state)); return o if s.deep is None else o+s.deep(f.squeeze(2).transpose(1,2))
 class Data(torch.utils.data.IterableDataset):
     """endless batches of similar-width images with a constant pixel budget"""
     def __init__(s,files,mix,px,seed): s.f,s.mix,s.px,s.seed=files,mix,px,seed
@@ -147,11 +168,11 @@ def evaluate(net,root,cs,dev,sets,cap=1000):
     net.train(); return R
 def main():
     a=P.parse_args(); os.makedirs(a.out,exist_ok=True); dev='cuda' if torch.cuda.is_available() else 'cpu'; cs=charset(a.root); C={c:i+1 for i,c in enumerate(cs)}; torch.backends.cudnn.benchmark=False
-    net=Net(a.hf,len(cs)+1).to(dev,memory_format=torch.channels_last); st0=0
-    if a.init: print('init',net.load_state_dict(torch.load(a.init,map_location=dev)['ema']))
+    ini=torch.load(a.init,map_location='cpu')['ema'] if a.init else None; dp=a.deep or (deepof(ini) if ini else ''); net=Net(a.hf,len(cs)+1,dp).to(dev,memory_format=torch.channels_last); st0=0
+    if ini: z=net.load_state_dict(ini,strict=False); print('init',z); assert not z.unexpected_keys and all(k.startswith('deep.') for k in z.missing_keys)
     tea=None
-    if a.teacher: tea=Net(a.t_hf,len(cs)+1); tea.load_state_dict(torch.load(a.teacher,map_location='cpu')['ema']); tea=tea.to(dev,memory_format=torch.channels_last).eval().requires_grad_(False)
-    ema=copy.deepcopy(net).eval(); bb=list(net.bb.parameters()); rest=list(net.enc.parameters())+list(net.fc.parameters()); opt=torch.optim.AdamW([dict(params=bb,lr=a.lr*a.bb_lr,m=a.bb_lr),dict(params=rest,lr=a.lr,m=1.)],weight_decay=a.wd,betas=(.9,.99),fused=dev=='cuda')
+    if a.teacher: tz=torch.load(a.teacher,map_location='cpu')['ema']; tea=Net(a.t_hf,len(cs)+1,deepof(tz)); tea.load_state_dict(tz); tea=tea.to(dev,memory_format=torch.channels_last).eval().requires_grad_(False)
+    ema=copy.deepcopy(net).eval(); bb=list(net.bb.parameters()); rest=list(net.enc.parameters())+list(net.fc.parameters()); opt=torch.optim.AdamW([dict(params=bb,lr=a.lr*a.bb_lr,m=a.bb_lr),dict(params=rest,lr=a.lr,m=1.)]+([dict(params=list(net.deep.parameters()),lr=a.lr,m=a.deep_lr)] if net.deep is not None else []),weight_decay=a.wd,betas=(.9,.99),fused=dev=='cuda')
     bf=dev=='cuda' and torch.cuda.is_bf16_supported(including_emulation=False); sc=torch.amp.GradScaler(enabled=dev=='cuda' and not bf); ck=a.out+'/last.pt'
     if a.resume and os.path.exists(ck): z=torch.load(ck,map_location=dev); net.load_state_dict(z['net']); ema.load_state_dict(z['ema']); opt.load_state_dict(z['opt']); st0=z['step']; print('resumed',st0)
     mix={k:float(v) for k,v in (x.split('=') for x in a.mix.split(',') if x)}; files=sorted(f[:-4] for f in glob.glob(a.root+'/data/shards/*.npz')); print(len(files),'shards',mix,flush=True)
