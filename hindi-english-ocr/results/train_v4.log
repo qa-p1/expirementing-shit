@@ -89,3 +89,7 @@ EVAL_SMALLER 8000 {"hx_messy": [5.27, 57.4], "hx_word_hi": [2.21, 92.9], "hx_dat
 8200 loss 0.144 kd 0.141 219 img/s 112.8min lr 2.5e-04
 8300 loss 0.172 kd 0.170 235 img/s 114.1min lr 2.5e-04
 8400 loss 0.155 kd 0.152 296 img/s 115.5min lr 2.5e-04
+8500 loss 0.198 kd 0.194 195 img/s 116.8min lr 2.5e-04
+8600 loss 0.166 kd 0.163 231 img/s 118.2min lr 2.5e-04
+8700 loss 0.140 kd 0.136 298 img/s 119.6min lr 2.5e-04
+8800 loss 0.170 kd 0.167 204 img/s 120.9min lr 2.5e-04
