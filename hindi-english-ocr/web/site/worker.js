@@ -245,19 +245,41 @@ function fixdate(t) { // a line that is a date: no gaps around its marks, and a 
   }
   return t;
 }
-async function read(im, b, model, flip) {
-  const { o, W, P } = strip(im, b, flip), s = await session(model), R = await s.run({ x: new ort.Tensor('float32', o, [1, 1, 48, P]) }), out = R.p, C = out.dims[2], T = Math.min(out.dims[1], (W >> 2) + 1), p = out.data;
+function decode(p, T, C) { // the plain reading, the reading with the word list, and how sure each word is
   let prev = 0, g = '', sum = 0, n = 0, low = 1; const wl = [1];
   for (let t = 0; t < T; t++) {
     let k = 0; for (let c = 1; c < C; c++) if (p[t * C + c] > p[t * C + k]) k = c;
     if (k && k !== prev) { const v = p[t * C + k]; g += chars[k]; sum += v; n++; low = Math.min(low, v); if (chars[k] === ' ') wl.push(1); else wl[wl.length - 1] = Math.min(wl[wl.length - 1], v); }
     prev = k;
   }
-  if (!g.trim()) return { text: '', conf: 0, unsure: [] };
-  let text = low < .97 ? beam(p, T, C) : g; const A = text.split(' '), G = g.split(' ');
+  let text = g.trim() && low < .97 ? beam(p, T, C) : g; const A = text.split(' '), G = g.split(' ');
   if (A.length !== G.length && A.length < G.length / 2) text = g;
+  return { g, text, conf: n ? sum / n : 0, wl };
+}
+let index = null;
+function likely(p, T, C, s) { // how well a text fits what a reader saw (log probability over all ways to place the letters)
+  index = index || new Map(chars.map((c, i) => [c, i])); const y = [...s].map(c => index.get(c)), S = 2 * y.length + 1, lg = (t, k) => Math.log(Math.max(p[t * C + k], 1e-6));
+  const add = (a, b) => a < b ? b + Math.log1p(Math.exp(a - b)) : a + Math.log1p(Math.exp(b - a)), e = i => i & 1 ? y[i >> 1] : 0; let A = new Float64Array(S).fill(-1e9); A[0] = lg(0, 0); if (S > 1) A[1] = lg(0, y[0]);
+  for (let t = 1; t < T; t++) {
+    const B = new Float64Array(S);
+    for (let i = 0; i < S; i++) { let v = A[i]; if (i > 0) v = add(v, A[i - 1]); if (i > 1 && i & 1 && e(i) !== e(i - 2)) v = add(v, A[i - 2]); B[i] = v + lg(t, e(i)); }
+    A = B;
+  }
+  return S > 1 ? add(A[S - 1], A[S - 2]) : A[0];
+}
+const PARTNER = { max: 'fast' }; // Max asks Fast for a second opinion; where they differ, both judge every proposal
+async function read(im, b, model, flip) {
+  const { o, W, P } = strip(im, b, flip), x = () => ({ x: new ort.Tensor('float32', o, [1, 1, 48, P]) }), s = await session(model), out = (await s.run(x())).p, C = out.dims[2], T = Math.min(out.dims[1], (W >> 2) + 1), p = out.data;
+  const d = decode(p, T, C); let text = d.text; if (!d.g.trim()) return { text: '', conf: 0, unsure: [] };
+  if (PARTNER[model]) {
+    const q = (await (await session(PARTNER[model])).run(x())).p.data, e = decode(q, T, C);
+    if (e.g.trim() && e.text !== d.text) {
+      const w = /[\u0900-\u097f]/.test(d.g) ? .25 : .7; let best = -Infinity;
+      for (const c of new Set([d.text, e.text, d.g, e.g])) { const v = likely(p, T, C, c) + w * likely(q, T, C, c) + (1 + w) * .2 * c.split(/\s+/).filter(Boolean).reduce((z, k) => z + prior(k), 0); if (v > best) { best = v; text = c; } }
+    }
+  }
   const U = text.split(' ');
-  return { text: fixdate(text.replace(/\s+/g, ' ').trim()), conf: sum / n, unsure: U.length === wl.length ? U.filter((w, i) => wl[i] < .45 && w.length > 1) : [] };
+  return { text: fixdate(text.replace(/\s+/g, ' ').trim()), conf: d.conf, unsure: U.length === d.wl.length ? U.filter((w, i) => d.wl[i] < .45 && w.length > 1) : [] };
 }
 
 /* ---------- layout ---------- */

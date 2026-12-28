@@ -63,3 +63,4 @@ resumed 13000
 13300 loss 0.127 kd 0.122 972 img/s 3.1min lr 3.0e-04
 13400 loss 0.110 kd 0.106 1077 img/s 3.9min lr 3.0e-04
 13500 loss 0.122 kd 0.118 852 img/s 4.7min lr 3.0e-04
+13600 loss 0.116 kd 0.112 1229 img/s 5.4min lr 3.0e-04
