@@ -84,7 +84,7 @@ def rotate(im, deg):
 
 
 # ---------------------------------------------------------------- layout
-from handbill import handbill, show
+from handbill import handbill, prove, show
 HEADS = re.compile(r'(?i)\b(qty|quantity|rate|price|amount|amt|particulars?|description|item|hsn|total)\b|मात्रा|दर|राशि|विवरण|मूल्य|रकम')
 
 
@@ -434,7 +434,7 @@ class MiniPini:
             im = rotate(im, a); info['tilt_fixed'] = round(info.get('tilt_fixed', 0) + a, 1); B = s.det(im)
         G = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY); K = boxes_to_tick(G, med([g.h for g in S], 20) * .7) if S else []; K = [k for k in K if not inq(k[0] + k[2] / 2, k[1] + k[2] / 2)]
         FLAT and flatten(S)
-        bl = blocks(S, K) if S else []; RR = group_rows(S); h = handbill(RR) if S and not any(b['type'] == 'table' and sum(len(HEADS.findall(' '.join(x))) for x in b['rows'][:3]) >= 2 for b in bl) else None
+        bl = blocks(S, K) if S else []; [prove(b['rows']) for b in bl if b['type'] == 'table']; RR = group_rows(S); h = handbill(RR) if S and not any(b['type'] == 'table' and sum(len(HEADS.findall(' '.join(x))) for x in b['rows'][:3]) >= 2 for b in bl) else None
         if h:                                                                # a handwritten bill whose sums work out
             q = [g for r in RR[h['first']:h['last'] + 1] for g in r]; y0, y1 = min(g.y0 for g in q), max(g.y1 for g in q); in_ = lambda b: b['y'] > y0 - 5 and b.get('y1', b['y']) < y1 + 5
             t = dict(type='table', rows=h['rows'], conf=[[1.] * len(r) for r in h['rows']], y=y0, sums_ok=h['total'] is not None, repaired=h['repaired']); up = [b for b in bl if not in_(b) and b['y'] < y0]; bl = up + [t] + [b for b in bl if not in_(b) and b['y'] >= y0]

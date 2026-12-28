@@ -211,7 +211,16 @@ def main():
         if s%100==0: print(f'{s} loss {tl/10:.3f} kd {tk/10:.3f} {n/(time.time()-t0):.0f} img/s {(time.time()-T0)/60:.1f}min lr {f*a.lr:.1e}',flush=True); tl=n=tk=0; t0=time.time()
         end=s>=a.steps or (time.time()-T0)/60>=a.minutes
         if s%a.eval_every==0 or end:
-            R=evaluate(ema,a.root,cs,dev,sets); print('EVAL',s,json.dumps({k:[v['CER'],v['exact']] for k,v in R.items()}),flush=True); save(s); t0=time.time(); n=0
-            if ema.deep is not None: dd=ema.deep; ema.deep=None; R=evaluate(ema,a.root,cs,dev,sets); ema.deep=dd; print('EVAL_SMALLER',s,json.dumps({k:[v['CER'],v['exact']] for k,v in R.items()}),flush=True); t0=time.time(); n=0
+            save(s)                                     # first of all: nothing after this line can cost the training
+            try:
+                R=evaluate(ema,a.root,cs,dev,sets); print('EVAL',s,json.dumps({k:[v['CER'],v['exact']] for k,v in R.items()}),flush=True)
+                if ema.deep is not None:
+                    dd=ema.deep; ema.deep=None
+                    try: R=evaluate(ema,a.root,cs,dev,sets)
+                    finally: ema.deep=dd
+                    print('EVAL_SMALLER',s,json.dumps({k:[v['CER'],v['exact']] for k,v in R.items()}),flush=True)
+            except Exception as x: print('EVAL FAILED',s,repr(x)[:300],flush=True)
+            t0=time.time(); n=0
+        elif s%1000==0: save(s)
         if end: break
 if __name__=='__main__': main()

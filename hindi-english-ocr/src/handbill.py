@@ -124,7 +124,8 @@ def handbill(R):
     if not P or len(P) < .6 * cand: return None
     if len(P) == 1:                                                         # one item only: it must work out exactly and its amount must be written again below as the total
         k, a = P[0][0], P[0][2][3]; e = join.get(k, k)
-        if P[0][2][0] >= .3 or a < 100 or not any(value(w) == a for r in R[e + 1:] for w in ' '.join(g.text for g in r).split()): return None
+        head = len({m.lower() for r in R[max(0, k - 5):k] for g in r for m in HEAD3.findall(g.text)}) >= 2     # or it stands under a printed heading
+        if P[0][2][0] >= .3 or a < 100 or not (head or any(value(w) == a for r in R[e + 1:] for w in ' '.join(g.text for g in r).split())): return None
     P = sorted(P + [o for o in loose if P[0][0] < o[0] < P[-1][0]], key=lambda p: p[0]); done = []; cur = []; at = {p[0]: p for p in P}; shut = None
     for k in range(P[0][0], min(len(R), P[-1][0] + 7)):                      # items end where their written sum stands; discounts, tax and parcel lines follow it, or a second bill on the same page
         if k in join.values(): continue
@@ -164,3 +165,35 @@ def handbill(R):
     use = [j for j in range(8) if j == 7 or any(r[j] for r in rows)]; H = ['No', 'Qty', 'Unit', 'Size', 'Item', 'Rate', 'Amount']
     T = [[H[j] for j in use if j < 7]] + [[r[j] for j in use if j < 7] for r in rows]; f = [''] * len(T[0]); f[T[0].index('Qty')] = show(Q); f[-1] = show(S); f[0] = 'Total'; T.append(f)
     return dict(rows=T, first=P[0][0], last=end, total=total, sum=S, repaired=sum(.85 <= r[7] < 99 for r in rows), loose=sum(r[7] == 99 for r in rows))
+
+
+HEAD3 = re.compile(r'(?i)\b(qty|quantity|rate|amount|price|total|pcs)\b|मात्रा|दर|रकम|राशि')
+
+
+def fixes(t):
+    """other ways to read one number: /- taken for a 1, letters that look like digits, zeros lost at the table's edge"""
+    s = t.strip().translate(HIN); o = []
+    m = re.fullmatch(r'(\d[\d,]*0|\d{1,3}5)[1lI|]([.\-_=,]*)', s)
+    if m: o.append((m[1] + '/-', float(m[1].replace(',', ''))))
+    if re.search(r'\d', s) and re.fullmatch(r'[\dGODoQlISsBbZz]+', s) and re.search(r'\D', s): d = s.replace('G', '0').translate(DIG); d.isdigit() and o.append((d, float(d)))
+    if re.fullmatch(r'\d{2,6}', s): o += [(s + '0', float(s + '0'))] + ([(s + '00', float(s + '00'))] if s.endswith('0') else [])
+    return o
+
+
+def prove(T):
+    """tables on printed forms: when quantity x rate = amount only just fails in a row and exactly one small change makes it right, that change is made"""
+    if len(T) < 2: return T
+    W = [[(c, k, w) for c, x in enumerate(r) for k, w in enumerate(str(x).split())] for r in T]; plain = lambda w: value(re.sub(r'(?i)(?<=\d)(pcs?|p|mtr|kg)?\.?$', '', w.translate(HIN)))
+    good = lambda a, b, c: a and b and c and a >= 2 and b >= 5 and abs(a * b - c) < .01
+    if not HEAD3.search(' '.join(str(x) for r in T[:8] for x in r)) and not any(good(*[plain(w[i + j][2]) for j in range(3)]) for w in W for i in range(len(w) - 2)): return T
+    for r, w in zip(T, W):
+        i = 0
+        while i + 2 < len(w):
+            q, m, a = (plain(w[i + j][2]) for j in range(3))
+            if good(q, m, a): i += 3; continue
+            o = [(j, s) for j in range(3) for s, v in fixes(w[i + j][2]) if (j == 1 or not s.endswith('/-') or j == 2) and good(*[v if k == j else (q, m, a)[k] for k in range(3)])]
+            if q and a and m and not o and a % q == 0 and a / q >= 20 and len(show(a / q)) >= 3 and edits(show(a / q), show(m)) == 1 and len(show(a / q)) == len(show(m)): o = [(1, show(a / q))]
+            if len(o) == 1 and max(q or 0, 2) < 10000:
+                j, s = o[0]; c, k, _ = w[i + j]; x = str(r[c]).split(); x[k] = s; r[c] = ' '.join(x); w[i + j] = (c, k, s); i += 3
+            else: i += 1
+    return T

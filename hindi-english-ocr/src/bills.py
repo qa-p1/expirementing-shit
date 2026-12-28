@@ -49,7 +49,7 @@ def text(r):
     if k<.95: return r.choice(['No.','Bill No.','No','Mob.','Ph.'])+' '+(str(r.randint(6*10**9,10**10-1)) if r.random()<.45 else str(r.randint(1,9999)))
     if k<.97: return str(r.randint(6*10**9,10**10-1))
     return item(r)
-DATES=bool(os.environ.get('DATES'));TIGHT=bool(os.environ.get('TIGHT'));CELLS=bool(os.environ.get('CELLS')) or DATES or TIGHT
+DATES=bool(os.environ.get('DATES'));TIGHT=bool(os.environ.get('TIGHT'));SHOP=bool(os.environ.get('SHOP'));CELLS=bool(os.environ.get('CELLS')) or DATES or TIGHT or SHOP
 def dates(r):
     """dates and short numbers the way people really write them: wide gaps, tiny raised zeros, a straight stroke for a slash. The gaps are never part of the answer"""
     k=r.random();d,m=r.randint(1,31),r.randint(1,12);y=r.choice([r.randint(2000,2035),r.randint(2000,2035),r.randint(1900,1999)]);s=r.choice('////--.');z=r.random()<.6;D=f'{d:02d}' if z else str(d);M=f'{m:02d}' if z else str(m);Y=str(y) if r.random()<.65 else f'{y%100:02d}'
@@ -70,6 +70,17 @@ def tight(r):
     if k<.88:return no if r.random()<.6 else a
     if k<.94:return f"{r.randint(1,99)}{r.choice(['Pcs','P','Pc','Mtr'])}"
     return f"{r.randint(2,60)}{r.choice('xX')}{r.randrange(5,900,5)}"
+def shop(r):
+    """a line of a clothing shop's bill: count, size, item, rate, amount"""
+    w=lambda l:'\x01'+r.choice(l)+'\x02';U=[x for x in SW if x.rstrip('.').lower() in('pcs','pc','ps','mtr','doz','pair','set')];I=[x for x in SW if x not in U];q=str(r.choice([r.randint(1,60),r.randrange(4,500,4),r.randrange(10,500,10)]));qt=q+(w(U) if r.random()<.6 else r.choice(['P',' P','P','Pcs','']));a=r.randrange(18,46,2);sz=f"{a}{r.choice(['/','/','/','x','-'])}{a+r.choice([2,4,6,8,10,12])}";it=' '.join(w(I) for _ in range(r.choice([1,2,2,3])));rt=str(r.choice([r.randrange(50,900,5),r.randrange(100,900,10)]))+r.choice(['','','','/-','/=']);am=(comma if r.random()<.25 else str)(amount(r))+r.choice(['','','','/-','/='])
+    k=r.random();n=f"{r.randint(1,15)}{r.choice([')',')','.',' '])} " if r.random()<.35 else ''
+    if k<.22:return qt
+    if k<.42:return n+it
+    if k<.62:return f'{n}{qt} {sz} {it} {rt}'
+    if k<.78:return f'{qt} {it} {rt} {am}'
+    if k<.90:return f'{it} {rt}' if r.random()<.5 else f'{sz} {it}'
+    return f'({it})' if r.random()<.5 else f'{it} ({r.choice("PCSFD")}) {rt}'
+SW=[]
 def cells(r):
     """what new suppliers' bills get wrong: dates and sizes with every kind of slash, and several table cells read in one go"""
     sz=lambda:(lambda a:f"{a}{r.choice(['/','/','/','X','x','-'])}{a+r.choice([2,4,6,8,10,12])}")(r.randrange(18,46,2));am=lambda:(comma if r.random()<.25 else str)(amount(r))
@@ -116,7 +127,7 @@ class Hand:
         cv2.polylines(im,[np.int32([[round(x*8),round(y*8)] for x,y in P])],False,1.,t,cv2.LINE_AA,3);return im,round(r.choice([0,0,-H*.15]))
     def word(s,t):
         """a whole joined-up word by a real writer"""
-        a=s.r.choice(IDX[t]);f=s.sc*s.r.uniform(.85,1.2)*(1.3 if t[0]>'\u0900' else 1.1);a=cv2.resize(a,(max(3,round(a.shape[1]*f*s.sq)),round(a.shape[0]*f)),interpolation=cv2.INTER_LINEAR).astype(np.float32)/255;a=np.clip(a*1.5,0,1);k=round(s.t*.55);a=cv2.dilate(a,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(k,k))) if k>1 else a;return a,round(a.shape[0]*s.r.uniform(.08,.2))
+        a=s.r.choice(IDX.get('~'+t) or IDX[t]) if SHOP else s.r.choice(IDX[t]);f=s.sc*s.r.uniform(.85,1.2)*(1.3 if t[0]>'\u0900' else 1.1);a=cv2.resize(a,(max(3,round(a.shape[1]*f*s.sq)),round(a.shape[0]*f)),interpolation=cv2.INTER_LINEAR).astype(np.float32)/255;a=np.clip(a*1.5,0,1);k=round(s.t*.55);a=cv2.dilate(a,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(k,k))) if k>1 else a;return a,round(a.shape[0]*s.r.uniform(.08,.2))
     def line(s,t):
         r=s.r;G=[];x=6;i=0;s.grid=[];drift=r.uniform(-.05,.05)
         while i<len(t):
@@ -163,7 +174,7 @@ def words(k):
         P=pickle.load(open(f'data/bank/words_{l}_{k}.pkl','rb'));[IDX.setdefault(t,[]).append(a) for t,a in P if tidy(a)];WORDS[l]=[(t,) for t in sorted({t for t,_ in P if t in IDX})]
 def make(r,B,W,t=None):
     for _ in range(20):
-        s=t or (tight(r) if TIGHT else dates(r) if DATES else cells(r) if CELLS else text(r))
+        s=t or (shop(r) if SHOP else tight(r) if TIGHT else dates(r) if DATES else cells(r) if CELLS else text(r))
         if t is None and r.random()<HD: s=s.translate(DEV)
         u=''.join(x.split('\x02')[-1] for x in s.split('\x01'));al=any(c.isalpha() and c!='x' for c in u);w=r.choice(W[1] if al else W[0]);D=B[w];s=s if all(not c.isalpha() or c in D or c in 'xX' for c in u) else None
         if not s: continue
@@ -172,6 +183,9 @@ def make(r,B,W,t=None):
 if __name__=="__main__":
     if len(sys.argv)>5: HD=float(sys.argv[5])
     from shard import Writer;k,o,n,sd=sys.argv[1],sys.argv[2],int(sys.argv[3]),int(sys.argv[4]);r=random.Random(sd);B=load_bank(k);W=[sorted(B),sorted(w for w in B if sum(c.isalpha() for c in B[w])>=20)];S=Writer(o);words(k)
+    if SHOP:
+        for a,b in pickle.load(open('data/bank/words_shop_t.pkl','rb')):IDX.setdefault('~'+a,[]).append(b);SW.append(a)
+        SW[:]=sorted(set(SW))
     for _ in range(n):
         q=make(r,B,W)
         if q: S.add(q[0],q[1],'bill')

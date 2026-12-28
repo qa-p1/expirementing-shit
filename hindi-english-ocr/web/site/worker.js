@@ -567,6 +567,31 @@ function guess(tok, a) { // a row whose sum does not work out is still shown, as
   const q = n.length > 1 && n[0] === 0 && v[0] <= 30 ? n[1] : n[0], r = n[n.length - 1];
   return [99, v[q], r > q ? v[r] : null, a, [q, q], r > q ? [r, r] : [-1, -2]];
 }
+// tables on printed forms: when quantity x rate = amount only just fails in a row and exactly one small change makes it right, that change is made (same as prove() in src/handbill.py)
+const HEAD3 = /\b(qty|quantity|rate|amount|price|total|pcs)\b|मात्रा|दर|रकम|राशि/i;
+function fixes(t) {
+  const s = hin(t.trim()), o = [], m = s.match(/^(\d[\d,]*0|\d{1,3}5)[1lI|]([.\-_=,]*)$/);
+  if (m) o.push([m[1] + '/-', +m[1].replace(/,/g, '')]);
+  if (num0.test(s) && /^[\dGODoQlISsBbZz]+$/.test(s) && /\D/.test(s)) { const d = dig(s.replace(/G/g, '0')); if (/^\d+$/.test(d)) o.push([d, +d]); }
+  if (/^\d{2,6}$/.test(s)) { o.push([s + '0', +(s + '0')]); if (s.endsWith('0')) o.push([s + '00', +(s + '00')]); }
+  return o;
+}
+function prove(T) {
+  if (T.length < 2) return T;
+  const W = T.map(r => r.flatMap((x, c) => String(x).split(/\s+/).filter(Boolean).map((w, k) => [c, k, w]))), plain = w => value(hin(w).replace(/(?<=\d)(pcs?|p|mtr|kg)?\.?$/i, ''));
+  const good = (a, b, c) => a && b && c && a >= 2 && b >= 5 && Math.abs(a * b - c) < .01;
+  if (!HEAD3.test(T.slice(0, 8).flat().join(' ')) && !W.some(w => w.some((_, i) => i + 2 < w.length && good(...[0, 1, 2].map(j => plain(w[i + j][2])))))) return T;
+  T.forEach((r, n) => {
+    const w = W[n]; let i = 0;
+    while (i + 2 < w.length) {
+      const v = [0, 1, 2].map(j => plain(w[i + j][2])), [q, m, a] = v; if (good(q, m, a)) { i += 3; continue; }
+      let o = []; for (const j of [0, 1, 2]) for (const [s, x] of fixes(w[i + j][2])) if ((j > 0 || !s.endsWith('/-')) && good(...v.map((y, k) => k === j ? x : y))) o.push([j, s]);
+      if (q && a && m && !o.length && a % q === 0 && a / q >= 20 && show(a / q).length >= 3 && edits(show(a / q), show(m)) === 1 && show(a / q).length === show(m).length) o = [[1, show(a / q)]];
+      if (o.length === 1 && Math.max(q || 0, 2) < 10000) { const [j, s] = o[0], [c, k] = w[i + j], x = String(r[c]).split(/\s+/).filter(Boolean); x[k] = s; r[c] = x.join(' '); w[i + j] = [c, k, s]; i += 3; } else i++;
+    }
+  });
+  return T;
+}
 function handbill(R) {
   let P = []; const open_ = [], txt = r => r.map(g => g.text).join(' '), words_ = r => hin(txt(r)).replace(/(?<![\p{L}\p{N}_/])(\d[\doO]{0,3})(pcs?|p|kgs?|mtr?|ltr|doz|dz|box|set|nos|pkt|bag|gm)(?!\p{L})/giu, '$1 $2 ').replace(/(\p{L}{2,})(\d{2,})(?=\s|$)/gu, '$1 $2').split(/\s+/).filter(Boolean);
   let skip = -1; const join = new Map(), one = [], parts = r => txt(r).split(/\s+/).filter(Boolean);
@@ -584,7 +609,8 @@ function handbill(R) {
   const first = P[0][0], stopP = P[P.length - 1][0], cand = R.slice(first, stopP + 1).filter(r => r.length >= 2 && (value(r[r.length - 1].text) || 0) >= 100 && parts(r).length >= 3).length;
   if (P.length < .6 * cand) return null;
   if (P.length === 1) { // one item only: it must work out exactly and its amount must be written again below as the total
-    const a = P[0][2][3], e = join.has(first) ? join.get(first) : first; if (P[0][2][0] >= .3 || a < 100 || !R.slice(e + 1).some(r => parts(r).some(w => value(w) === a))) return null;
+    const a = P[0][2][3], e = join.has(first) ? join.get(first) : first; head = new Set(R.slice(Math.max(0, first - 5), first).flat().flatMap(g => [...g.text.matchAll(new RegExp(HEAD3, 'gi'))].map(m => (m[1] || '').toLowerCase()))).size >= 2; // or it stands under a printed heading
+    if (P[0][2][0] >= .3 || a < 100 || !head && !R.slice(e + 1).some(r => parts(r).some(w => value(w) === a))) return null;
   }
   P = [...P, ...open_.filter(o => o[0] > first && o[0] < stopP)].sort((a, b) => a[0] - b[0]);
   let done = [], cur = [], shut = null; const at = new Map(P.map(p => [p[0], p])), used = new Set(join.values());
@@ -664,7 +690,7 @@ async function scan(im, model) {
   im = level(im, a); B = await detect(im);
   }
   S.forEach(g => unsure.push(...g.un)); flatten(S);
-  let blocks = S.length ? layout(S) : []; const RR = S.length ? rows(S) : [], hb = blocks.some(b => b.type === 'table' && (b.rows.slice(0, 3).flat().join(' ').match(HEADS) || []).length >= 2) ? null : handbill(RR), L = S.length ? rows(S).map(r => r.map(g => g.text).join('  ')) : [];
+  let blocks = S.length ? layout(S) : []; blocks.forEach(b => b.type === 'table' && prove(b.rows)); const RR = S.length ? rows(S) : [], hb = blocks.some(b => b.type === 'table' && (b.rows.slice(0, 3).flat().join(' ').match(HEADS) || []).length >= 2) ? null : handbill(RR), L = S.length ? rows(S).map(r => r.map(g => g.text).join('  ')) : [];
   if (hb) {
     const q = RR.slice(hb.first, hb.last + 1).flat(), y0 = Math.min(...q.map(g => g.cy - g.h / 2)), y1 = Math.max(...q.map(g => g.cy + g.h / 2)), mid = b => b.y1 === undefined ? b.y + 1 : (b.y + b.y1) / 2;
     const t = { type: 'table', rows: hb.rows, y: y0, y1, handbill: true, sumsOk: hb.total !== null, sum: hb.sum, fixed: hb.fixed, loose: hb.loose }; blocks = [...blocks.filter(b => mid(b) < y0), t, ...blocks.filter(b => mid(b) > y1)];
