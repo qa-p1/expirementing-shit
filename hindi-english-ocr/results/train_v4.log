@@ -64,3 +64,15 @@ resumed 13000
 13400 loss 0.110 kd 0.106 1077 img/s 3.9min lr 3.0e-04
 13500 loss 0.122 kd 0.118 852 img/s 4.7min lr 3.0e-04
 13600 loss 0.116 kd 0.112 1229 img/s 5.4min lr 3.0e-04
+13700 loss 0.110 kd 0.107 962 img/s 6.2min lr 3.0e-04
+13800 loss 0.123 kd 0.119 1022 img/s 6.9min lr 3.0e-04
+13900 loss 0.124 kd 0.120 991 img/s 7.7min lr 3.0e-04
+14000 loss 0.130 kd 0.125 965 img/s 8.4min lr 3.0e-04
+14100 loss 0.102 kd 0.098 1145 img/s 9.2min lr 3.0e-04
+14200 loss 0.110 kd 0.105 949 img/s 10.0min lr 3.0e-04
+14300 loss 0.134 kd 0.129 1044 img/s 10.7min lr 3.0e-04
+14400 loss 0.137 kd 0.133 1119 img/s 11.5min lr 3.0e-04
+14500 loss 0.104 kd 0.101 948 img/s 12.2min lr 3.0e-04
+14600 loss 0.112 kd 0.108 1183 img/s 13.0min lr 3.0e-04
+14700 loss 0.130 kd 0.126 988 img/s 13.7min lr 3.0e-04
+14800 loss 0.130 kd 0.125 1045 img/s 14.5min lr 2.9e-04
