@@ -49,7 +49,7 @@ def text(r):
     if k<.95: return r.choice(['No.','Bill No.','No','Mob.','Ph.'])+' '+(str(r.randint(6*10**9,10**10-1)) if r.random()<.45 else str(r.randint(1,9999)))
     if k<.97: return str(r.randint(6*10**9,10**10-1))
     return item(r)
-DATES=bool(os.environ.get('DATES'));CELLS=bool(os.environ.get('CELLS')) or DATES
+DATES=bool(os.environ.get('DATES'));TIGHT=bool(os.environ.get('TIGHT'));CELLS=bool(os.environ.get('CELLS')) or DATES or TIGHT
 def dates(r):
     """dates and short numbers the way people really write them: wide gaps, tiny raised zeros, a straight stroke for a slash. The gaps are never part of the answer"""
     k=r.random();d,m=r.randint(1,31),r.randint(1,12);y=r.choice([r.randint(2000,2035),r.randint(2000,2035),r.randint(1900,1999)]);s=r.choice('////--.');z=r.random()<.6;D=f'{d:02d}' if z else str(d);M=f'{m:02d}' if z else str(m);Y=str(y) if r.random()<.65 else f'{y%100:02d}'
@@ -58,6 +58,18 @@ def dates(r):
     if k<.83:return M+s+Y
     if k<.86:return f"{D} {r.choice(['Jan','Feb','March','April','May','June','July','Aug','Sept','Oct','Nov','Dec'])} {Y}"
     return str(r.choice([r.randint(1,99),r.randint(100,999),r.randint(100,999),r.randint(1000,9999)]))
+def tight(r):
+    """squeezed shop writing: digits touch the slash, ink runs into the table lines, two or three cells in one picture"""
+    d,m,y=r.randint(1,31),r.randint(1,12),r.choice([r.randint(23,28),r.randint(0,35)]);z=r.random();D=f'{d:02d}' if z<.7 else str(d);M=f'{m:02d}' if z<.7 else str(m);s='/' if r.random()<.88 else r.choice('-.');da=D+s+M+s+(f'{y:02d}' if r.random()<.8 else f'20{y:02d}');G=lambda *q:'\x03'.join(q)
+    k=r.random();a=str(amount(r));e=r.choice(['','','/-','/-','/-','/=','-']);dec=f"{r.randint(20,9999)}.{r.choice([r.randint(0,99),r.randrange(0,100,5)]):02d}";u=r.choice('HLKCM');no=str(r.choice([r.randint(100,999),r.randint(1000,9999)]))
+    if k<.38:return (r.choice(['Date ','Dt. ','Date: ']) if r.random()<.12 else '')+da
+    if k<.50:return G(u,no,da) if r.random()<.6 else G(no,da)
+    if k<.58:return G(a+e,u,no,da)
+    if k<.66:return G(dec,u) if r.random()<.6 else dec
+    if k<.80:return a+e
+    if k<.88:return no if r.random()<.6 else a
+    if k<.94:return f"{r.randint(1,99)}{r.choice(['Pcs','P','Pc','Mtr'])}"
+    return f"{r.randint(2,60)}{r.choice('xX')}{r.randrange(5,900,5)}"
 def cells(r):
     """what new suppliers' bills get wrong: dates and sizes with every kind of slash, and several table cells read in one go"""
     sz=lambda:(lambda a:f"{a}{r.choice(['/','/','/','X','x','-'])}{a+r.choice([2,4,6,8,10,12])}")(r.randrange(18,46,2));am=lambda:(comma if r.random()<.25 else str)(amount(r))
@@ -76,6 +88,7 @@ class Hand:
     """one person's writing for one line"""
     def __init__(s,r,B,w):
         s.r=r;s.d=B[w];m=[x[1] for c in '0123456789' for x in s.d[c][:2]];s.t=float(np.clip(np.median([(a>110).sum()/max(1,cv2.countNonZero(cv2.morphologyEx((a>110).astype(np.uint8),cv2.MORPH_GRADIENT,np.ones((3,3),np.uint8))))*2.6 for a in m]),2,6));s.wave=r.random()<.35;s.far=r.random()<.25;s.gap=r.uniform(-3,7);s.sc=r.uniform(.8,1.12);s.sq=r.uniform(.78,1.08);s.air=(r.choice([0,r.uniform(0,20),r.uniform(10,70)]) if DATES else 0);s.tiny=DATES and r.random()<.4;s.lift=r.uniform(-.1,.55);s.tz=r.uniform(.4,.75)
+        if TIGHT:s.gap=r.uniform(-9,3);s.far=False;s.sq=r.uniform(.62,1.02);s.tiny=r.random()<.25;s.over=r.uniform(0,9)
     def glyph(s,c):
         """ink map and the height of its foot above the line"""
         r=s.r
@@ -118,6 +131,7 @@ class Hand:
                 g=s.glyph(c);i+=1
                 if g is None: return None
             if s.air and c in '/-.' and i>1:x+=s.air*r.uniform(.6,1.4)
+            if TIGHT and i>1 and (c=='/' or t[i-2]=='/'):x-=r.uniform(0,s.over)
             G.append((x,)+g);x+=max(3,g[0].shape[1]+s.gap*r.uniform(.4,1.3))
             if s.air and c in '/-.':x+=s.air*r.uniform(.6,1.4)
         up=max(a.shape[0]-o for _,a,o in G)+6;dn=max(o for _,_,o in G)+6;W=int(x)+14;C=pen(int(up+max(dn,4))+10,W)
@@ -126,16 +140,20 @@ class Hand:
         return C
 def paper(r,C,grid=()):
     """put the ink on paper: ruled lines, table lines, shade, pen colour, a neighbour's leftovers"""
-    n=np.random.RandomState(r.randrange(2**31));h,w=C.shape;a,b=r.randint(2,14),r.randint(2,14);lf=r.randint(0,14);C=cv2.copyMakeBorder(C,a,b,lf,r.randint(0,14),cv2.BORDER_CONSTANT);h,w=C.shape
+    n=np.random.RandomState(r.randrange(2**31));h,w=C.shape;a,b=r.randint(2,14),r.randint(2,14);lf=r.randint(0,14);rt=r.randint(0,14)
+    if TIGHT:a,b,lf,rt=(r.randint(0,7) for _ in range(4));q=r.randint(0,8);C=C[:,q:C.shape[1]-r.randint(0,14)]if r.random()<.6 else C;grid=[g-q for g in grid]
+    C=cv2.copyMakeBorder(C,a,b,lf,rt,cv2.BORDER_CONSTANT);h,w=C.shape
     if r.random()<.45: k=r.randint(1,2);C=cv2.dilate(C,np.ones((k+1,k+1),np.uint8)) if r.random()<.35 else cv2.erode(C,np.ones((2,2),np.uint8))
     P=np.full((h,w),r.uniform(150,248),np.float32)+cv2.resize(n.normal(0,r.uniform(1,9),(3,6)).astype(np.float32),(w,h),interpolation=cv2.INTER_CUBIC)+n.normal(0,r.uniform(.5,4),(h,w));L=np.zeros((h,w),np.float32)
     if r.random()<.5: y=h-r.randint(1,max(2,b+6));cv2.line(L,(0,y),(w,y+r.randint(-3,3)),1.,r.choice([1,1,2]),cv2.LINE_AA)
     if r.random()<.15: y=r.randint(0,a);cv2.line(L,(0,y),(w,y),1.,1,cv2.LINE_AA)
-    for x in([r.randint(0,6)] if r.random()<.25 else [])+([w-r.randint(1,7)] if r.random()<.25 else []): cv2.line(L,(x,0),(x+r.randint(-2,2),h),1.,r.choice([1,2]),cv2.LINE_AA)
+    for x in([r.randint(0,6)] if r.random()<(.6 if TIGHT else .25) else [])+([w-r.randint(1,9)] if r.random()<(.6 if TIGHT else .25) else []): cv2.line(L,(x,0),(x+r.randint(-2,2),h),1.,r.choice([1,2]),cv2.LINE_AA)
     if grid:
         tw,le,e=r.choice([1,1,2,2,3]),r.uniform(-3,3),r.random()<.4
         for x in list(grid)+([w-lf-r.randint(0,4)] if e else []): x=int(x+lf);cv2.line(L,(x,0),(round(x+le),h),1.,tw,cv2.LINE_AA)
-    P*=1-L*r.uniform(.12,.85 if grid else .6);d=r.uniform(.42,.92);C=cv2.GaussianBlur(C,(0,0),r.uniform(.3,1.1))*(1-n.uniform(0,.35)*np.clip(cv2.resize(n.uniform(0,1,(6,max(2,w//9))).astype(np.float32),(w,h)),0,1));return np.clip(P*(1-C*d),0,255).astype(np.uint8)
+    P*=1-L*r.uniform(.12,.85 if grid else .6);d=r.uniform(.42,.92);C=cv2.GaussianBlur(C,(0,0),r.uniform(.3,1.1))*(1-n.uniform(0,.35)*np.clip(cv2.resize(n.uniform(0,1,(6,max(2,w//9))).astype(np.float32),(w,h)),0,1));o=np.clip(P*(1-C*d),0,255).astype(np.uint8)
+    if TIGHT and r.random()<.6:z=r.randint(20,40);o=cv2.resize(cv2.resize(o,(max(8,round(w*z/h)),z),interpolation=cv2.INTER_AREA),(w,h),interpolation=cv2.INTER_CUBIC)
+    return o
 IDX={}
 def tidy(a):
     """no dirt or rough paper around the word"""
@@ -145,7 +163,7 @@ def words(k):
         P=pickle.load(open(f'data/bank/words_{l}_{k}.pkl','rb'));[IDX.setdefault(t,[]).append(a) for t,a in P if tidy(a)];WORDS[l]=[(t,) for t in sorted({t for t,_ in P if t in IDX})]
 def make(r,B,W,t=None):
     for _ in range(20):
-        s=t or (dates(r) if DATES else cells(r) if CELLS else text(r))
+        s=t or (tight(r) if TIGHT else dates(r) if DATES else cells(r) if CELLS else text(r))
         if t is None and r.random()<HD: s=s.translate(DEV)
         u=''.join(x.split('\x02')[-1] for x in s.split('\x01'));al=any(c.isalpha() and c!='x' for c in u);w=r.choice(W[1] if al else W[0]);D=B[w];s=s if all(not c.isalpha() or c in D or c in 'xX' for c in u) else None
         if not s: continue

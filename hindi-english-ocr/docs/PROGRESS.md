@@ -305,3 +305,10 @@ The page lines were barely improving, so 36 random lines of each page exam were 
 - In Hindi the model is closer to the answers than the eye reading was; that reading has its own mistakes, so it does not show how good the model really is.
 - Small sample (36 lines each, one reader). To do: read more lines, repair the exams, and repair the same kind of answers in the training pages.
 - English quick writing and bills from new suppliers are the real gaps.
+
+### Why new suppliers' numbers stayed at 82% (step 8,000)
+All 39 wrong numbers were looked at one by one. Few are misread digits: about 12 are dates whose slashes touch the digits or are read as 1, several are table lines read as a letter or digit, some are "/-" read as digits, and a few are the last zero lost where the ink runs into the border. Three or four are only a matter of spaces in the count.
+
+The composed practice dates had wide gaps and random years since 1900. `TIGHT=1 src/bills.py` now makes squeezed ones: overlapping slashes, ink running into table lines, two to four cells in one picture, small and blurred pictures, recent years. 60,000 for training (2,756 writers' digits) and 500 for a new exam `hx_tight` (490 other writers). The step 8,000 model gets about 4 in 10 of these wrong, with the same kinds of mistakes. The kinds of mistakes come from looking at the exam bills, so those 11 bills are no longer a fully blind test for this one weakness; no picture or answer from them is used in training.
+
+The run moved to an A100 at step 8,000 (about 2.6 to 4 times the L4's speed, 9.59 units per hour) and takes the new set in at step 12,000.
