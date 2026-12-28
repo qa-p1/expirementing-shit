@@ -3,7 +3,7 @@ import sys,os,time,math,glob,random,argparse,json,copy; sys.path.insert(0,os.pat
 import torch,torch.nn as nn,torch.nn.functional as F
 from shard import *
 P=argparse.ArgumentParser(); A=P.add_argument
-A('--root',default='.'); A('--init'); A('--hf',default='models/PP-OCRv6_small_rec_st'); A('--out',default='run'); A('--steps',type=int,default=1000); A('--minutes',type=float,default=1e9); A('--px',type=int,default=48*320*256); A('--lr',type=float,default=1e-3); A('--workers',type=int,default=4); A('--mix',default=''); A('--eval_every',type=int,default=1000); A('--warm',type=int,default=300); A('--wd',type=float,default=.02); A('--teacher',default=''); A('--resume',action='store_true'); A('--bb_lr',type=float,default=.5); A('--t_hf',default='models/PP-OCRv6_medium_rec_st'); A('--kd',type=float,default=1.); A('--deep',default=''); A('--self_kd',type=float,default=.4); A('--deep_lr',type=float,default=4.)
+A('--root',default='.'); A('--init'); A('--hf',default='models/PP-OCRv6_small_rec_st'); A('--out',default='run'); A('--steps',type=int,default=1000); A('--minutes',type=float,default=1e9); A('--px',type=int,default=48*320*256); A('--lr',type=float,default=1e-3); A('--workers',type=int,default=4); A('--mix',default=''); A('--eval_every',type=int,default=1000); A('--warm',type=int,default=300); A('--wd',type=float,default=.02); A('--teacher',default=''); A('--resume',action='store_true'); A('--bb_lr',type=float,default=.5); A('--t_hf',default='models/PP-OCRv6_medium_rec_st'); A('--kd',type=float,default=1.); A('--deep',default=''); A('--self_kd',type=float,default=.3); A('--solo',type=int,default=2000); A('--deep_lr',type=float,default=1.5)
 def charset(root='.'): return open(f'{root}/data/charset.txt',encoding='utf8').read().rstrip('\n')
 class Block(nn.Module):
     """look at neighbours (depth-wise conv), then at the whole line (attention), then think (mlp)"""
@@ -15,27 +15,33 @@ class Block(nn.Module):
         else: z=F.scaled_dot_product_attention(q,k,v)
         x=x+s.drop(s.o(z.transpose(1,2).reshape(b,t,d))); return x+s.drop(s.f2(F.gelu(s.f1(s.n2(x)))))
 class Deep(nn.Module):
-    """extra depth for the biggest model: starts by adding nothing, so training begins at the smaller model's quality"""
-    def __init__(s,c,d,k,n):
-        super().__init__(); s.i=nn.Linear(c,d); s.b=nn.ModuleList(Block(d,d//48) for _ in range(k)); s.n=nn.LayerNorm(d); s.o=nn.Linear(d,n); nn.init.zeros_(s.o.weight); nn.init.zeros_(s.o.bias)
-    def forward(s,f):
-        x=s.i(f)
+    """extra depth for the biggest model: a second reader on the same eyes. It reads by itself; the final answer is the average of both readers"""
+    def __init__(s,c,e,d,k,n):
+        super().__init__(); s.bn=nn.BatchNorm1d(c+e); s.i=nn.Linear(c+e,d); s.b=nn.ModuleList(Block(d,d//48) for _ in range(k)); s.n=nn.LayerNorm(d); s.o=nn.Linear(d,n)
+        for q in s.modules():
+            if isinstance(q,nn.Linear): nn.init.normal_(q.weight,std=.02); nn.init.zeros_(q.bias)
+        for q in s.b:
+            for w in (q.o,q.f2): nn.init.normal_(w.weight,std=.02/(2*k)**.5)
+            nn.init.normal_(q.c.weight,std=.02); nn.init.zeros_(q.c.bias)
+        nn.init.normal_(s.i.weight,std=(1/(c+e))**.5)
+    def forward(s,f,h):
+        x=s.i(s.bn(torch.cat([f,h],1)).transpose(1,2))
         for b in s.b: x=b(x)
         return s.o(s.n(x))
 def deepof(sd):
     """size of the extra part in a saved model, e.g. 6x384, or nothing"""
-    return f"{1+max(int(k.split('.')[2]) for k in sd if k.startswith('deep.b.'))}x{sd['deep.i.weight'].shape[0]}" if 'deep.i.weight' in sd else ''
+    return f"{1+max(int(k.split('.')[2]) for k in sd if k.startswith('deep.b.'))}x{sd['deep.i.weight'].shape[0]}" if 'deep.bn.weight' in sd else ''
 class Net(nn.Module):
     def __init__(s,hf,n,deep=''):
         super().__init__(); from transformers import AutoConfig,AutoModelForTextRecognition as M
         m=M.from_pretrained(hf) if os.path.exists(hf+'/model.safetensors') else M.from_config(AutoConfig.from_pretrained(hf)); s.bb=m.model.backbone; s.enc=m.head.encoder; s.fc=nn.Linear(m.config.hidden_size,n); s.drop=nn.Dropout(.15)
         nn.init.normal_(s.fc.weight,std=.02); nn.init.zeros_(s.fc.bias); s.deep=None
-        if deep: k,d=map(int,deep.split('x')); s.deep=Deep(m.config.backbone_config.block_configs[-1][-1][2],d,k,n)
+        if deep: k,d=map(int,deep.split('x')); s.deep=Deep(m.config.backbone_config.block_configs[-1][-1][2],m.config.hidden_size,d,k,n)
     def forward(s,x):
         if x.shape[1]==1: x=x.expand(-1,3,-1,-1)
-        f=s.bb(x).feature_maps[-1]; f=F.avg_pool2d(f,(3,1)); o=s.fc(s.drop(s.enc(f).last_hidden_state))
+        f=s.bb(x).feature_maps[-1]; f=F.avg_pool2d(f,(3,1)); h=s.enc(f).last_hidden_state; o=s.fc(s.drop(h))
         if s.deep is None: return o
-        z=o+s.deep(f.squeeze(2).transpose(1,2)); return (o,z) if s.training else z
+        z=s.deep(f.squeeze(2),h.transpose(1,2)); return (o,z) if s.training else (o.log_softmax(-1)+z.log_softmax(-1))/2
 class Data(torch.utils.data.IterableDataset):
     """endless batches of similar-width images with a constant pixel budget"""
     def __init__(s,files,mix,px,seed): s.f,s.mix,s.px,s.seed=files,mix,px,seed
@@ -171,6 +177,7 @@ def evaluate(net,root,cs,dev,sets,cap=1000):
 def main():
     a=P.parse_args(); os.makedirs(a.out,exist_ok=True); dev='cuda' if torch.cuda.is_available() else 'cpu'; cs=charset(a.root); C={c:i+1 for i,c in enumerate(cs)}; torch.backends.cudnn.benchmark=False
     ini=torch.load(a.init,map_location='cpu')['ema'] if a.init else None; dp=a.deep or (deepof(ini) if ini else ''); net=Net(a.hf,len(cs)+1,dp).to(dev,memory_format=torch.channels_last); st0=0
+    if ini and not deepof(ini): ini={k:v for k,v in ini.items() if not k.startswith('deep.')}
     if ini: z=net.load_state_dict(ini,strict=False); print('init',z); assert not z.unexpected_keys and all(k.startswith('deep.') for k in z.missing_keys)
     tea=None
     if a.teacher: tz=torch.load(a.teacher,map_location='cpu')['ema']; tea=Net(a.t_hf,len(cs)+1,deepof(tz)); tea.load_state_dict(tz); tea=tea.to(dev,memory_format=torch.channels_last).eval().requires_grad_(False)
@@ -186,16 +193,17 @@ def main():
         for g in opt.param_groups: g['lr']=a.lr*g['m']*f
         x=((x.to(dev,non_blocking=True).float()/255-.5)/.5)[:,None]; y=torch.tensor([C[c] for q in t for c in q],device=dev,dtype=torch.long); yl=torch.tensor([len(q) for q in t],device=dev)
         with torch.autocast(dev,dtype=torch.bfloat16 if (bf or dev=='cpu') else torch.float16,enabled=dev=='cuda'): z=net(x)
-        small=None
-        if isinstance(z,tuple): small,z=z
+        deep=None
+        if isinstance(z,tuple): z,deep=z
         lp=z.float().log_softmax(-1).transpose(0,1); kl=0.
         if tea is not None:
             with torch.no_grad(),torch.autocast(dev,dtype=torch.bfloat16 if (bf or dev=='cpu') else torch.float16,enabled=dev=='cuda'): zt=tea(x)
             lt=zt.float().log_softmax(-1).transpose(0,1); k=(lt.exp()*(lt-lp)).sum(-1).sum(0); nb=(lt.argmax(-1)>0).sum(0).clamp(min=1); kl=(k/nb**.5).mean()/3; tk+=float(kl.detach()) if (s+1)%10==0 else 0
         L=F.ctc_loss(lp,y,torch.full((len(t),),lp.shape[0],device=dev),yl,reduction='none',zero_infinity=True); L=((L*(yl>0))/yl.clamp(min=1)**.5).mean()/3; L=L+a.kd*kl
-        if small is not None:      # the model without the extra depth learns in the same run: from the answers and from its bigger self
-            ls=small.float().log_softmax(-1).transpose(0,1); Ls=F.ctc_loss(ls,y,torch.full((len(t),),ls.shape[0],device=dev),yl,reduction='none',zero_infinity=True); lt=lp.detach(); k=(lt.exp()*(lt-ls)).sum(-1).sum(0); nb=(lt.argmax(-1)>0).sum(0).clamp(min=1); kb=(k/nb**.5).mean()/3; tk+=float(kb.detach()) if (s+1)%10==0 else 0
-            L=.55*L+.45*((Ls*(yl>0))/yl.clamp(min=1)**.5).mean()/3+a.self_kd*kb
+        if deep is not None:      # two readers in one run: each learns from the answers and from what both of them see together
+            ld=deep.float().log_softmax(-1).transpose(0,1); Ld=F.ctc_loss(ld,y,torch.full((len(t),),ld.shape[0],device=dev),yl,reduction='none',zero_infinity=True); Ld=((Ld*(yl>0))/yl.clamp(min=1)**.5).mean()/3; early=s<a.solo
+            with torch.no_grad(): T=lp.exp() if early else (lp.exp()+ld.exp())/2; nb=(T.argmax(-1)>0).sum(0).clamp(min=1)**.5
+            km=lambda q:((T*((T+1e-8).log()-q)).sum(-1).sum(0)/nb).mean()/3; kd=km(ld); L=.5*L+.5*Ld+a.self_kd*(kd if early else kd+km(lp)); tk+=float(Ld.detach()) if (s+1)%10==0 else 0
         opt.zero_grad(set_to_none=True); sc.scale(L).backward(); sc.unscale_(opt); torch.nn.utils.clip_grad_norm_(net.parameters(),5.); sc.step(opt); sc.update(); s+=1; tl+=float(L.detach()) if s%10==0 else 0; n+=len(t)
         d=min(.9995,(1+s)/(20+s))
         with torch.no_grad():

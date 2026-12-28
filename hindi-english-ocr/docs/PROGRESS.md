@@ -274,3 +274,10 @@ The owner allows 60 more units. The goals are set high on purpose: about 60% few
 
 ### Long run (L4, 510 minutes)
 `colab/v3.sh`: Mini Pini and the deeper Max (24.1 million weights) learn in the same run; the smaller one also learns from the bigger one. Fast follows by itself (`colab/s5.sh`).
+
+### After the first hour (10% of the run): much better on new people, and one design mistake found
+Letters wrong in %, before / after one hour: dates 11.78 / 7.93, real photos 7.21 / 5.88, new writers' words 2.71 / 1.33, Hindi words 2.83 / 2.38, quick English 7.05 now. Hindi page lines 4.19 / 4.25 and bill lines 2.83 / 3.23 not better yet (the learning rate is at its highest).
+
+- Max's extra depth had collapsed: its output was nearly the same at every position, so Max and Mini Pini scored exactly alike. Reasons: inputs not centred (large constant part), too high a learning rate, and only a leftover to learn. New design: a second reader on the same picture features (batch norm at the start, learns from the answers by itself, both learn from their average); Max's answer is the average of the two. In a 90 second test it learned to read from nothing.
+- Bill lines had fallen from 9% to 5% of the pictures because so much new data was added; their weight was doubled.
+- The run went on from the first hour's weights with both changes (437 minutes).
