@@ -151,7 +151,7 @@ function read() {
 async function scan(blob) {
   if (busy || !blob) return;
   try {
-    const im = await createImageBitmap(blob), k = Math.min(1, 2400 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+    const im = await createImageBitmap(blob), k = Math.min(1, 3200 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
     const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); im.close?.();
     photo = { w: c.width, h: c.height, d: x.getImageData(0, 0, c.width, c.height).data.buffer }; done = {}; shown = null; marks();
     $('pic').src = URL.createObjectURL(blob); $('cap').textContent = 'Your picture. It stays on this device.';

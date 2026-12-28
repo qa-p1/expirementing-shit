@@ -623,6 +623,7 @@ function bestOf(t) { // the amount may be cut in two, or stuck to the rate
   if (n > 3 && /^[\d,]{1,4}$/.test(t[n - 2]) && /^[\d,]{2,4}(\.\d\d)?(\/-|\/=|=)?$/.test(end)) H.push([t.slice(0, -2), t[n - 2] + end, .4]);
   const seen = head.filter((x, i) => value(x) !== null && size(x) === null && !(i === 0 && /[^\p{L}\p{N}_]$/u.test(x))).length;
   if (v && v === Math.trunc(v) && show(v).length >= 4 && seen < 2) { const d = show(v); for (let c = 1; c < d.length - 1; c++) if (d[c] !== '0' && d.length - c >= c) H.push([[...head, d.slice(0, c)], d.slice(c), .5]); }
+  for (let i = 0; i < head.length; i++) { const z = head[i].match(/^(\d{1,4})\/(\d{2,3})$/); if (z && size(head[i]) === null) H.push([[...head.slice(0, i), z[1], '1' + z[2], ...head.slice(i + 1)], end, .25]); } // 120/25 for 120 125: a 1 taken for a slash
   let best = null;
   for (const [tok, am, c] of H) { if (tok.length < 2) continue; const q = solve(tok, am); if (q && (!best || q[0] + c < best[1][0])) best = [tok, [q[0] + c, ...q.slice(1)]]; }
   return best;
@@ -729,6 +730,18 @@ function flatten(S) { // rows of a photo often lean or bend a little: take out t
   if (key() === k) S.forEach((g, i) => { g.cy += V[i]; }); // the same rows as before: leave the page as it was, or two short notes could swap places
 }
 
+function billRows(S) { // rows and the handwritten bill in them; when its sums do not work out, small leans of the page are tried and the one that proves more of the bill is kept
+  const good = h => h ? [h.total !== null, h.rows.length - 2 - h.loose - h.fixed] : [false, 0];
+  let RR = rows(S), h = handbill(RR), best = good(h); const n = h ? h.rows.length : 0; if (best[0] || S.length < 4) return [RR, h];
+  const x = S.map(g => (g.x0 + g.x1) / 2), a = Math.min(...x), b = Math.max(...x), H = med(S.map(g => g.h)), y = S.map(g => g.cy); let keep = y;
+  for (const l of [-.3, .3, -.6, .6, -.9, .9, -1.3, 1.3]) {
+    S.forEach((g, i) => { g.cy = y[i] - l * H * (x[i] - (a + b) / 2) / Math.max(1, (b - a) / 2); });
+    const R2 = rows(S), h2 = handbill(R2), q = good(h2); if (q[1] >= best[1] && (q[0] > best[0] || q[0] === best[0] && q[1] > best[1]) && (q[0] || h2.rows.length >= n)) { best = q; RR = R2; h = h2; keep = S.map(g => g.cy); }
+    if (best[0]) break;
+  }
+  S.forEach((g, i) => { g.cy = keep[i]; });
+  return [RR, h];
+}
 async function scan(im, model) {
   const t0 = performance.now(), turned = b => b.h > 1.6 * b.w, long = B => { const L = B.filter(b => b.w > 2.5 * b.h); return L.length ? L : B; };
   let q = 0, B = await detect(im);
@@ -768,7 +781,7 @@ async function scan(im, model) {
   im = level(im, a); B = await detect(im);
   }
   S.forEach(g => unsure.push(...g.un)); flatten(S);
-  let blocks = S.length ? layout(S) : []; blocks.forEach(b => b.type === 'table' && prove(b.rows)); const RR = S.length ? rows(S) : [], hb = blocks.some(b => b.type === 'table' && (b.rows.slice(0, 3).flat().join(' ').match(HEADS) || []).length >= 2 && filled(b.rows)) ? null : handbill(RR), L = S.length ? rows(S).map(r => r.map(g => g.text).join('  ')) : [];
+  let blocks = S.length ? layout(S) : []; blocks.forEach(b => b.type === 'table' && prove(b.rows)); const [RR, hb] = !S.length ? [[], null] : blocks.some(b => b.type === 'table' && (b.rows.slice(0, 3).flat().join(' ').match(HEADS) || []).length >= 2 && filled(b.rows)) ? [rows(S), null] : billRows(S), L = S.length ? rows(S).map(r => r.map(g => g.text).join('  ')) : [];
   if (hb) {
     const q = RR.slice(hb.first, hb.last + 1).flat(), y0 = Math.min(...q.map(g => g.cy - g.h / 2)), y1 = Math.max(...q.map(g => g.cy + g.h / 2)), mid = b => b.y1 === undefined ? b.y + 1 : (b.y + b.y1) / 2;
     const t = { type: 'table', rows: hb.rows, y: y0, y1, handbill: true, sumsOk: hb.total !== null, sum: hb.sum, fixed: hb.fixed, loose: hb.loose }; blocks = [...blocks.filter(b => mid(b) < y0), t, ...blocks.filter(b => mid(b) > y1)];

@@ -184,6 +184,21 @@ def group_rows(S):
     return [sorted(r, key=lambda g: g.x0) for r in sorted(R, key=lambda r: med([g.cy for g in r]))]
 
 
+def bill_rows(S):
+    """rows and the handwritten bill in them; when its sums do not work out, small leans of the page are tried and the one that proves more of the bill is kept"""
+    good = lambda h: (h['total'] is not None, len(h['rows']) - 2 - h['loose'] - h['repaired']) if h else (False, 0)
+    RR = group_rows(S); h = handbill(RR); best = good(h); n = len(h['rows']) if h else 0
+    if best[0] or len(S) < 4: return RR, h
+    x = [(g.x0 + g.x1) / 2 for g in S]; a, b = min(x), max(x); H = med([g.h for g in S]); y = [g.cy for g in S]; keep = y
+    for l in (-.3, .3, -.6, .6, -.9, .9, -1.3, 1.3):
+        for g, v, u in zip(S, y, x): g.cy = v - l * H * (u - (a + b) / 2) / max(1., (b - a) / 2)
+        R2 = group_rows(S); h2 = handbill(R2); q = good(h2)
+        if q[1] >= best[1] and q > best and (q[0] or len(h2['rows']) >= n): best = q; RR, h, keep = R2, h2, [g.cy for g in S]
+        if best[0]: break
+    for g, v, w in zip(S, y, keep): g.cy = w; g.y0 += w - v; g.y1 += w - v
+    return RR, h
+
+
 def columns(R, tol=.1):
     """x ranges of the table columns shared by these rows"""
     a, b = min(g.x0 for r in R for g in r), max(g.x1 for r in R for g in r); n = 600; cov = np.zeros(n)
@@ -475,7 +490,7 @@ class MiniPini:
             im = rotate(im, a); info['tilt_fixed'] = round(info.get('tilt_fixed', 0) + a, 1); B = s.det(im)
         G = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY); K = boxes_to_tick(G, med([g.h for g in S], 20) * .7) if S else []; K = [k for k in K if not inq(k[0] + k[2] / 2, k[1] + k[2] / 2)]
         FLAT and flatten(S)
-        bl = blocks(S, K) if S else []; [prove(b['rows']) for b in bl if b['type'] == 'table']; RR = group_rows(S); h = handbill(RR) if S and not any(b['type'] == 'table' and sum(len(HEADS.findall(' '.join(x))) for x in b['rows'][:3]) >= 2 and filled(b['rows']) for b in bl) else None
+        bl = blocks(S, K) if S else []; [prove(b['rows']) for b in bl if b['type'] == 'table']; RR, h = bill_rows(S) if S and not any(b['type'] == 'table' and sum(len(HEADS.findall(' '.join(x))) for x in b['rows'][:3]) >= 2 and filled(b['rows']) for b in bl) else (group_rows(S), None)
         if h:                                                                # a handwritten bill whose sums work out
             q = [g for r in RR[h['first']:h['last'] + 1] for g in r]; y0, y1 = min(g.y0 for g in q), max(g.y1 for g in q); in_ = lambda b: b['y'] > y0 - 5 and b.get('y1', b['y']) < y1 + 5
             t = dict(type='table', rows=h['rows'], conf=[[1.] * len(r) for r in h['rows']], y=y0, sums_ok=h['total'] is not None, repaired=h['repaired']); up = [b for b in bl if not in_(b) and b['y'] < y0]; bl = up + [t] + [b for b in bl if not in_(b) and b['y'] >= y0]

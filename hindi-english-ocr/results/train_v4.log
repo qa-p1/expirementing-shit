@@ -216,3 +216,25 @@ resumed 25000
 26800 loss 0.098 kd 0.093 1134 img/s 14.1min lr 2.9e-04
 26900 loss 0.102 kd 0.097 1010 img/s 14.8min lr 2.9e-04
 27000 loss 0.097 kd 0.092 1151 img/s 15.6min lr 2.9e-04
+27100 loss 0.095 kd 0.090 1129 img/s 16.4min lr 2.9e-04
+27200 loss 0.109 kd 0.104 1263 img/s 17.1min lr 2.8e-04
+27300 loss 0.134 kd 0.128 947 img/s 17.8min lr 2.8e-04
+27400 loss 0.108 kd 0.103 1175 img/s 18.6min lr 2.8e-04
+27500 loss 0.100 kd 0.095 1113 img/s 19.3min lr 2.8e-04
+27600 loss 0.104 kd 0.099 917 img/s 20.1min lr 2.8e-04
+27700 loss 0.104 kd 0.099 1171 img/s 20.8min lr 2.8e-04
+27800 loss 0.096 kd 0.091 1294 img/s 21.6min lr 2.8e-04
+27900 loss 0.099 kd 0.094 1162 img/s 22.3min lr 2.7e-04
+28000 loss 0.086 kd 0.082 989 img/s 23.1min lr 2.7e-04
+EVAL 28000 {"hand_hi_wild": [6.8, 76.1], "hx_bill": [1.89, 86.3], "hx_word_hi": [1.61, 94.2], "hand_en_wild": [7.14, 38.5], "hx_word": [1.4, 95.3], "hand_hi_clean": [3.68, 83.0], "hx_messy": [5.45, 58.8], "hx_page_hi": [3.78, 59.1], "print_hi_word": [0.58, 98.1], "print_wild": [0.0, 100.0], "hx_page_en": [2.63, 62.7], "hx_dates": [7.71, 73.4], "hx_tight": [4.34, 76.4], "hx_real": [4.72, 54.3], "hx_ssl": [0.83, 96.1], "hx_caps": [2.28, 85.2], "hx_cells": [1.21, 87.7], "hx_number": [1.22, 94.9]}
+EVAL_SMALLER 28000 {"hand_hi_wild": [6.9, 75.5], "hx_bill": [1.89, 86.0], "hx_word_hi": [1.63, 94.1], "hand_en_wild": [7.14, 38.5], "hx_word": [1.4, 95.3], "hand_hi_clean": [3.8, 82.5], "hx_messy": [5.47, 58.4], "hx_page_hi": [3.8, 59.6], "print_hi_word": [0.6, 98.0], "print_wild": [0.0, 100.0], "hx_page_en": [2.65, 62.0], "hx_dates": [7.71, 73.3], "hx_tight": [4.46, 75.6], "hx_real": [4.63, 56.8], "hx_ssl": [0.8, 96.1], "hx_caps": [2.38, 84.4], "hx_cells": [1.19, 87.7], "hx_number": [1.25, 94.7]}
+28100 loss 0.095 kd 0.090 1080 img/s 24.3min lr 2.7e-04
+28200 loss 0.089 kd 0.084 1199 img/s 25.0min lr 2.7e-04
+28300 loss 0.102 kd 0.097 1026 img/s 25.8min lr 2.7e-04
+28400 loss 0.098 kd 0.093 1173 img/s 26.5min lr 2.6e-04
+28500 loss 0.107 kd 0.101 1062 img/s 27.3min lr 2.6e-04
+28600 loss 0.114 kd 0.108 949 img/s 28.0min lr 2.6e-04
+28700 loss 0.097 kd 0.092 1215 img/s 28.8min lr 2.6e-04
+28800 loss 0.097 kd 0.092 1282 img/s 29.5min lr 2.5e-04
+28900 loss 0.093 kd 0.089 1158 img/s 30.3min lr 2.5e-04
+29000 loss 0.112 kd 0.106 969 img/s 31.0min lr 2.5e-04

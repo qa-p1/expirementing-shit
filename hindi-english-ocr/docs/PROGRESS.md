@@ -358,3 +358,8 @@ The int8 files used until now (static quantisation of weights and activations) m
 It is a little slower in the browser (Mini Pini 5.9 to 8.4 s on a 50-piece bill on a slow server core).
 
 **Doubtful words**: the app marked words whose weakest letter was under 45%, which caught 12% of the wrong words. Now also words where the two readers differ, or that no word list knows, when read under 80%: 8% of the words are marked, about half of the marks are right, and they catch 48% of the mistakes on bill lines.
+
+### The bill's own sums choose the tilt
+Short bills have too few pieces for the page straightening, so words of a slanted photo could fall into the wrong row. Now, when the sums do not work out, eight small leans are tried and the one that proves more rows is kept (never one that loses rows). Also "120/25 15000" is proven as 120 x 125. With Fast alone on four careless-photo variants: 170, 169, 165, 166 to 172, 174, 169, 172 of 178 rows. Through the real phone version with Mini Pini (step 20,000), 20 bills never used in training: 70 of 76 rows, 16 of 20 bills completely right (some rules were designed after looking at failures on these bills, so expect a little less on new ones). Phone and desktop logic agree on 306 of 306 saved readings. No bill was invented on 120 ordinary pages.
+
+Tried and dropped tonight: letting Max read hard lines again at other widths (worse on four of five exams), a bigger line finder, more padding around lines.
