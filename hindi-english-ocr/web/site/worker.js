@@ -492,65 +492,107 @@ function lean(S) { // the tilt at which the pieces fall into the clearest rows
   return best[1] * Math.PI / 180;
 }
 
-// handwritten shop bills without printed columns: quantity x rate = amount shows which number is which. A number is only corrected when the other two prove it
-const DIG = { o: '0', O: '0', D: '0', Q: '0', l: '1', I: '1', i: '1', '|': '1', a: '3', y: '4', s: '5', S: '5', b: '6', g: '9', z: '2', Z: '2', B: '8', T: '7' }, dig = t => t.replace(/./gu, c => DIG[c] || c);
+// handwritten shop bills without printed columns (same as src/handbill.py): quantity x rate = amount shows which number is which.
+// A number is only corrected when the others prove it, and a total is only called right when it matches
+const DIG = { o: '0', O: '0', D: '0', Q: '0', l: '1', I: '1', i: '1', '|': '1', a: '3', y: '4', s: '5', S: '5', b: '6', g: '9', z: '2', Z: '2', B: '8', T: '7' }, dig = t => t.replace(/./gu, c => DIG[c] || c), hin = t => t.replace(/[०-९]/g, c => String(c.charCodeAt(0) - 0x966));
 const UNIT = { pc: 'Pc', pcs: 'Pcs', kg: 'Kg', mtr: 'Mtr', mt: 'Mtr', ltr: 'Ltr', doz: 'Doz', dz: 'Doz', box: 'Box', set: 'Set', nos: 'Nos', pkt: 'Pkt', bag: 'Bag', gm: 'Gm' };
-const HEADS = /\b(qty|quantity|rate|price|amount|amt|particulars?|description|item|hsn|total)\b|मात्रा|दर|राशि|विवरण|मूल्य|रकम/gi;
-function value(t) { t = t.trim().replace(/^(rs\.?|₹)\s*/i, '').replace(/(\/-|\/=|-\/|=)$|[.=]\s?00$/, '').replace(/[, ]/g, ''); return /^\d{1,9}(\.\d{1,2})?$/.test(t) ? +t : null; }
-const show = v => v === Math.trunc(v) ? String(v) : v.toFixed(2), whole = v => Math.abs(v - Math.round(v)) < 1e-9;
+const HEADS = /\b(qty|quantity|rate|price|amount|amt|particulars?|description|item|hsn|total)\b|मात्रा|दर|राशि|विवरण|मूल्य|रकम/gi, bare = t => t.replace(/[^\p{L}\p{N}_]/gu, ''), num0 = /\d/;
+function value(t) {
+  t = hin(t.trim()).replace(/^(rs\.?|₹)\s*/i, '').replace(/\s*(?<=\d)(\/-|\/=|-\/|=|[1l|]-|\/|-)$/, '');
+  const L = (t.match(/\p{L}/gu) || []).length; if (num0.test(t) && L && (t.match(/\d/g) || []).length >= 2 * L) t = dig(t);
+  if (/\d[.=]\s?00$/.test(t)) t = t.replace(/[.=]\s?00$/, '');
+  if (/^\d{1,3}([.,]\d{2,3})*[.,]\d{3}$/.test(t)) return +t.replace(/\D/g, '');
+  t = t.replace(/,/g, ''); return /^\d{1,9}(\.\d{1,2})?$/.test(t) ? +t : null;
+}
+const show = v => v === Math.trunc(v) ? String(v) : v.toFixed(2);
 function size(t) {
-  let m = t.match(/^([\p{L}\p{N}]{2})\s*[/\-–xX×|]\s*([\p{L}\p{N}]{2})$/u), c = m ? [m[1], m[2]] : /^[\p{L}\p{N}]{4}$/u.test(t) ? [t.slice(0, 2), t.slice(2)] : /^[\p{L}\p{N}]{2}[1lI7][\p{L}\p{N}]{2}$/u.test(t) ? [t.slice(0, 2), t.slice(3)] : null;
+  const C = '[\\p{L}\\p{N}_]', m = t.match(new RegExp(`^(${C}{2})\\s*[/\\-–xX×|]\\s*(${C}{2})$`, 'u')), c = m ? [m[1], m[2]] : new RegExp(`^${C}{4}$`, 'u').test(t) ? [t.slice(0, 2), t.slice(2)] : new RegExp(`^${C}{2}[1lI7]${C}{2}$`, 'u').test(t) ? [t.slice(0, 2), t.slice(3)] : null;
   if (!c) return null; const [a, b] = c.map(dig);
   return /^\d+$/.test(a) && /^\d+$/.test(b) && +a >= 14 && +a < +b && +b <= 60 && b - a <= 14 ? a + '/' + b : null;
 }
-function solve(tok, amount) {
+function solve(tok, amount) { // [cost, quantity, rate, amount, where quantity, where rate]
   const N = []; tok.forEach((t, i) => {
-    const v = value(t), c = (/\d/.test(t) ? dig(t) : '').replace(/[^\d/.]/g, ''), d = c.replace(/\D/g, '');
-    if (v === null) { if (d && t.replace(/[^\p{L}\p{N}]/gu, '').length <= 5) N.push([value(d), c, i, i, .5]); } else N.push([v, t.replace(/,/g, ''), i, i, 0]);
+    const c = (num0.test(t) ? dig(t) : '').replace(/[^\d/.]/g, ''), d = c.replace(/\D/g, ''); let v = value(t);
+    if (v === null && d && bare(t).length <= 5) N.push([value(d), c, i, i, .5]); else if (v !== null) N.push([v, t.replace(/,/g, ''), i, i, 0]);
     if (i + 1 < tok.length && /^\d+$/.test(t) && /^\d+$/.test(tok[i + 1]) && t.length + tok[i + 1].length <= 4) N.push([+(t + tok[i + 1]), t + tok[i + 1], i, i + 1, .3]);
   });
-  const a0 = value(amount); if (!a0) return null; let best = null; const z = tok.length - 1;
-  const offer = (cost, q, r, a, x, y) => { if (q >= 1 && r >= 1 && (!best || cost < best[0])) best = [cost, q, r, a, x, y]; };
+  const a0 = value(amount), z = tok.length - 1; if (!a0) return null; let best = null, e;
+  const offer = (cost, q, r, a, x, y) => { if (q >= 1 && r >= 1 && (!best || cost < best[0])) best = [cost, q, r, a, x, y]; }, close = (v, t) => { const s = show(v); e = edits(s, t); return e <= (s.length < 5 ? 1 : 2) && s.length > 1; };
   N.forEach(([q, qs, i, i2, qc], n) => N.slice(n + 1).forEach(([r, rs, j, j2, rc]) => {
-    if (j <= i2 || r === null || q === null) return; let e; const near = .02 * i + .01 * (z - j2);
+    if (j <= i2 || r === null || q === null) return; const near = .02 * i + .01 * (z - j2);
     for (const [a, ac] of [[a0, 0], [a0 * 10, .9]]) {
       const base = ac + near;
       if (Math.abs(q * r - a) < .01) { offer(base + qc + rc, q, r, a, [i, i2], [j, j2]); continue; }
-      if (r && whole(a / r) && a / r < 5000 && (e = edits(show(Math.round(a / r)), qs)) <= Math.min(2, .5 * show(Math.round(a / r)).length + .4)) offer(base + e + rc, Math.round(a / r), r, a, [i, i2], [j, j2]);
-      if (q && !qc && whole(a / q) && (e = edits(show(Math.round(a / q)), rs)) <= Math.min(2, .5 * show(Math.round(a / q)).length + .4)) offer(base + e, q, Math.round(a / q), a, [i, i2], [j, j2]);
+      if (r && a % r === 0 && a / r < 5000 && close(a / r, qs)) offer(base + e + rc, a / r, r, a, [i, i2], [j, j2]);
+      if (q && !qc && a % q === 0 && close(a / q, rs)) offer(base + e, q, a / q, a, [i, i2], [j, j2]);
     }
     if (!qc && !rc && q >= 2 && r >= 5 && (e = edits(show(q * r), show(a0))) <= 2 && show(q * r).length >= 4) offer(1 + e + near, q, r, q * r, [i, i2], [j, j2]);
   }));
+  if (!best) for (const [v, , j, j2, vc] of N) { // one number is unreadable or missing, but the division comes out even: hardly ever by chance
+    const q = v ? a0 / v : 0; if (vc || v < 12 || q !== Math.trunc(q) || q < 1 || q > 9999) continue;
+    const early = []; for (let i = 0; i < j; i++) if (!(i === 0 && /^[^\p{L}\p{N}_]*[\p{L}\p{N}_]{1,2}[^\p{L}\p{N}_]+$/u.test(tok[i]))) early.push(i);
+    if (v >= 30 && j >= tok.length - 2 && early.length) {
+      let i = early.find(i => i + 1 < tok.length && UNIT[bare(tok[i + 1]).toLowerCase()]);
+      if (i === undefined) i = early.find(i => (num0.test(tok[i]) && size(tok[i]) === null) || bare(tok[i]).length <= 3);
+      if (i !== undefined && q < 1000) offer(2.2, q, v, a0, [i, i], [j, j2]);
+    } else if (N.length === 1) offer(2.6, v, q, a0, [j, j2], [tok.length, tok.length - 1]);
+  }
   return best && best[0] < 3.2 ? best : null;
 }
+function bestOf(t) { // the amount may be cut in two, or stuck to the rate
+  t = t.slice(); while (t.length && !num0.test(t[t.length - 1]) && t[t.length - 1].length <= 2) t.pop();
+  if (t.length < 2) return null;
+  const n = t.length, end = t[n - 1], head = t.slice(0, -1), H = [[head, end, 0]], v = value(end);
+  if (n > 3 && /^[\d,]{1,4}$/.test(t[n - 2]) && /^[\d,]{2,4}(\.\d\d)?(\/-|\/=|=)?$/.test(end)) H.push([t.slice(0, -2), t[n - 2] + end, .4]);
+  const seen = head.filter((x, i) => value(x) !== null && size(x) === null && !(i === 0 && /[^\p{L}\p{N}_]$/u.test(x))).length;
+  if (v && v === Math.trunc(v) && show(v).length >= 4 && seen < 2) { const d = show(v); for (let c = 1; c < d.length - 1; c++) if (d[c] !== '0' && d.length - c >= c) H.push([[...head, d.slice(0, c)], d.slice(c), .5]); }
+  let best = null;
+  for (const [tok, am, c] of H) { if (tok.length < 2) continue; const q = solve(tok, am); if (q && (!best || q[0] + c < best[1][0])) best = [tok, [q[0] + c, ...q.slice(1)]]; }
+  return best;
+}
 function guess(tok, a) { // a row whose sum does not work out is still shown, as it was read
-  const v = tok.map(value), n = v.map((x, i) => i).filter(i => v[i] !== null), q = n.length > 1 && v[n[0]] <= 30 && n[0] === 0 ? n[1] : n[0], r = n[n.length - 1];
-  return [99, q === undefined ? null : v[q], r !== undefined && r > q ? v[r] : null, a, q === undefined ? [-1, -1] : [q, q], r !== undefined && r > q ? [r, r] : [-1, -2]];
+  const v = tok.map(value), n = v.map((x, i) => i).filter(i => v[i] !== null); if (!n.length) return [99, null, null, a, [-1, -1], [-1, -2]];
+  const q = n.length > 1 && n[0] === 0 && v[0] <= 30 ? n[1] : n[0], r = n[n.length - 1];
+  return [99, v[q], r > q ? v[r] : null, a, [q, q], r > q ? [r, r] : [-1, -2]];
 }
 function handbill(R) {
-  const P = [], open_ = [], words_ = r => r.map(g => g.text).join(' ').replace(/(\p{L}{2,})(\d{2,})(?=\s|$)/gu, '$1 $2').split(/\s+/).filter(Boolean);
+  let P = []; const open_ = [], txt = r => r.map(g => g.text).join(' '), words_ = r => hin(txt(r)).replace(/(?<![\p{L}\p{N}_/])(\d[\doO]{0,3})(pcs?|kgs?|mtr?|ltr|doz|dz|box|set|nos|pkt|bag|gm)(?!\p{L})/giu, '$1 $2 ').replace(/(\p{L}{2,})(\d{2,})(?=\s|$)/gu, '$1 $2').split(/\s+/).filter(Boolean);
   R.forEach((r, k) => {
-    if (r.length < 2) return; const end = r[r.length - 1].text, last = value(end) !== null, t = words_(r), am = last ? end : t[t.length - 1], tok = last ? words_(r.slice(0, -1)) : t.slice(0, -1);
-    const s = value(am) && tok.length >= 2 ? solve(tok, am) : null; if (s) P.push([k, tok, s]); else if (value(am) >= 100 && tok.length >= 2) open_.push([k, tok, guess(tok, value(am))]);
+    if (r.length < 2) return; const end = r[r.length - 1].text, last = value(end) !== null, t = words_(r), am = last ? end : t[t.length - 1], s = bestOf(t);
+    if (s) P.push([k, s[0], s[1]]); else { const tok = last ? words_(r.slice(0, -1)) : t.slice(0, -1); if ((value(am) || 0) >= 100 && tok.length >= 2) open_.push([k, tok, guess(tok, value(am))]); }
   });
   if (P.length < 2) return null;
-  const first = P[0][0]; let end = P[P.length - 1][0];
-  const cand = R.slice(first, end + 1).filter(r => r.length >= 2 && value(r[r.length - 1].text) >= 100 && words_(r).length >= 3).length;
+  const first = P[0][0], stop0 = P[P.length - 1][0], cand = R.slice(first, stop0 + 1).filter(r => r.length >= 2 && (value(r[r.length - 1].text) || 0) >= 100 && txt(r).split(/\s+/).filter(Boolean).length >= 3).length;
   if (P.length < .6 * cand) return null;
-  P.push(...open_.filter(o => o[0] > first && o[0] < end)); P.sort((a, b) => a[0] - b[0]);
-  let fixed = 0; const loose = P.filter(p => p[2][0] === 99).length, body = P.map(([, tok, [c, q, rt, a, x, y]], n) => {
-    let sz = '', un = ''; const it = []; if (c >= .85 && c < 99) fixed++;
+  P = [...P, ...open_.filter(o => o[0] > first && o[0] < stop0)].sort((a, b) => a[0] - b[0]);
+  const rows_ = P.map(([, tok, [c, q, rt, a, x, y]], n) => {
+    let sz = '', un = ''; const it = [];
     tok.forEach((w, i) => {
-      if (i <= x[1] || (y[0] <= i && i <= y[1])) return;
-      const z = !sz && !it.length ? size(w) : null, bare = w.replace(/[^\p{L}\p{N}]/gu, ''), u = UNIT[bare.toLowerCase()];
-      if (z) sz = z; else if (u && !un && i === x[1] + 1) un = u; else if (!(i === x[1] + 1 && bare.length <= 1)) it.push(w);
+      if ((x[0] <= i && i <= x[1]) || (y[0] <= i && i <= y[1]) || (i === 0 && x[0] > 0 && /^[^\p{L}\p{N}_]*([\dSsIilO]{1,2}|[\p{L}\p{N}_])[^\p{L}\p{N}_]*$/u.test(w)) || !bare(w)) return;
+      const z = !sz && !it.length ? size(w) : null, u = UNIT[bare(w).toLowerCase()];
+      if (z) sz = z; else if (u && !un && i === x[1] + 1) un = u; else if (!(i === x[1] + 1 && bare(w).length <= 1)) it.push(w);
     });
-    return [String(n + 1), q === null ? '' : show(q), un, sz, it.join(' '), rt === null ? '' : show(rt), show(a)];
+    return [String(n + 1), q === null ? '' : show(q), un, sz, it.join(' '), rt === null ? '' : show(rt), show(a), c];
   });
-  const S = body.reduce((a, r) => a + +r[6], 0), Q = body.reduce((a, r) => a + +r[1], 0); let total = null, other = false;
-  for (let k = end + 1, stop = Math.min(R.length, end + 5); k < stop; k++) for (const g of R[k]) { const v = value(g.text); if (v && edits(show(v), show(S)) <= (show(S).length < 6 ? 1 : 2)) { total = S; end = Math.max(end, k); } else if (v && Math.abs(v - Q) < .01) end = Math.max(end, k); else if (v && total === null && v > Math.max(...body.map(r => +r[6]))) other = true; }
-  const H = ['No', 'Qty', 'Unit', 'Size', 'Item', 'Rate', 'Amount'], use = H.map((_, j) => j).filter(j => body.some(r => r[j])), T = [use.map(j => H[j]), ...body.map(r => use.map(j => r[j]))], f = use.map(() => ''); f[0] = 'Total'; f[T[0].indexOf('Qty')] = show(Q); f[f.length - 1] = show(S); T.push(f);
-  return { rows: T, first, last: end, total, sum: S, pieces: Q, fixed, loose, other };
+  const add = k => rows_.reduce((a, r) => a + (+r[k] || 0), 0), top = Math.max(...rows_.map(r => +r[6])); let S = add(6), last = stop0;
+  const low = R.slice(last + 1, last + 5).flat().map(g => value(g.text)).filter(v => v && v >= top);
+  if (low.length && !low.includes(S) && !low.some(v => v * 10 === S)) { // the written total disagrees: is there exactly one row whose change makes everything fit?
+    const fit = [], near = (v, raw) => { const s = show(v); return raw.some(t => edits(s, t) <= (s.length < 3 ? 0 : 1)); };
+    for (const v of low) rows_.forEach((r, i) => {
+      const [, tok, q] = P[i], a = +r[6] + v - S, rt = +r[5] || 0, raw = tok.filter(t => num0.test(t)).map(t => dig(t).replace(/\D/g, ''));
+      if (a <= 0 || (edits(show(a), show(+r[6])) > 2 && q[0] < 99)) return;
+      if (rt && a % rt === 0 && near(a / rt, raw)) fit.push([r, show(a / rt), r[5], a]); else if (+r[1] && a % +r[1] === 0 && near(a / +r[1], raw)) fit.push([r, r[1], show(a / +r[1]), a]);
+    });
+    if (fit.length === 1) { const [r, q, rt, a] = fit[0]; r[1] = q; r[5] = rt; r[6] = show(a); r[7] = 1; S = add(6); }
+  }
+  const Q = add(1); let total = null, other = false, end = last;
+  for (let k = last + 1; k < Math.min(R.length, last + 5); k++) for (const g of R[k]) {
+    const v = value(g.text); if (!v) continue; const e = edits(show(v), show(S));
+    if (v === S || v * 10 === S || (e <= 1 && show(S).length >= 5 && rows_.every(r => r[7] < .85))) { total = S; end = Math.max(end, k); }
+    else if (e <= 2 && show(S).length >= 4) { end = Math.max(end, k); other = true; } else if (Math.abs(v - Q) < .01) end = Math.max(end, k); else if (v > top) other = true;
+  }
+  const H = ['No', 'Qty', 'Unit', 'Size', 'Item', 'Rate', 'Amount'], use = H.map((_, j) => j).filter(j => rows_.some(r => r[j])), T = [use.map(j => H[j]), ...rows_.map(r => use.map(j => r[j]))], f = use.map(() => ''); f[T[0].indexOf('Qty')] = show(Q); f[f.length - 1] = show(S); f[0] = 'Total'; T.push(f);
+  return { rows: T, first, last: end, total, sum: S, pieces: Q, fixed: rows_.filter(r => r[7] >= .85 && r[7] < 99).length, loose: rows_.filter(r => r[7] === 99).length, other: total === null && other };
 }
 
 async function scan(im, model) {

@@ -139,3 +139,23 @@ Traps found while checking by eye:
 - 10 of 363 alphabets had letters shifted by one after cutting. Found by letting every writer write known words and reading them.
 - The Hindi word set used for version 1 has only 12 writers, which is why real pages were so much harder than its exam.
 
+### 120 whole handwritten bills as a test (`src/billpage.py`)
+Each bill is composed from one exam writer's own digits and letters, on ruled paper, tilted up to 7 degrees, with shadows. 60 were used to improve the sums logic, 60 others were made afterwards and only used to check it.
+
+| Mini Pini reader (version 1 weights) | Found | Rows with quantity, rate and amount all right | Totals proven | Wrong totals claimed |
+|---|---|---|---|---|
+| First version of the logic, Fast reader | 49 of 60 | 224 of 341 | 23 | 1 |
+| Now, the 60 used for improving | 60 of 60 | 300 of 341 | 40 | 0 |
+| Now, 60 new ones | 60 of 60 | 325 of 367 | 34 | 0 |
+
+The phone version gives the same answer as the desktop version on all 180 saved readings (`web/samebill.sh`).
+
+### More real data found
+- Real notebook handwriting in the Hindi script (Nepali pages, about 18,700 pieces, Hugging Face `thegauravgiri/nepali-ocr-dataset`, no licence stated, so the pictures are not passed on here). Answers are partly machine made; `src/nep.py` keeps a line only when the picture supports it.
+- 531 real handwritten dates and numbers: exam only.
+- 134 real Indian GST pharmacy invoices with hand-checked lines (CC BY 4.0): exam only (`src/pharm.py`).
+- FUNSD+ office forms: 48,504 printed lines (`src/forms.py`).
+- Hindi digits from the UCI Devanagari set, used in the bill lines.
+- 1,275 pages without answers, read by version 1: 5,000 or so Hindi lines it is sure about are kept as training lines.
+- Value for money: an L4 gives about 30% more training per unit than an A100 for this model.
+

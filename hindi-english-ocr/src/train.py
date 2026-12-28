@@ -58,7 +58,7 @@ def join(r,R,i,im,t):
         if n: a,b=I[n-1][:,-3:].astype(np.float32),q[:,:3].astype(np.float32); g=r.randint(5,22); f=np.linspace(0,1,g)[None]; o.append(np.clip(np.percentile(a,70)*(1-f)+np.percentile(b,70)*f+np.random.normal(0,2,(48,g)),0,255).astype(np.uint8))
         o.append(q)
     return np.concatenate(o,1),' '.join(T)
-CUT={}; HANDS={'ht_hand','hand_en','gnhk','hand_hi','cam_en','bentham','notes_en','notes_u','wild_hi','wild_u','page_hi','page_en','page_messy','word_in','bill','number','mybill'}
+CUT={}; HANDS={'ht_hand','hand_en','gnhk','hand_hi','cam_en','bentham','notes_en','notes_u','wild_hi','wild_u','page_hi','page_en','page_messy','word_in','bill','number','mybill','note_hi'}
 def clean(q,C):
     """the emptiest column near each word gap, or None where letters touch"""
     d=np.clip(int(np.percentile(q[::3,::5],70))-q[1:-1].astype(np.int16),0,None); d[d<18]=0; d=d.sum(0).astype(np.float32); lim=.06*float(np.partition(d,int(.9*len(d))-1)[int(.9*len(d))-1])+1; v=cv2.blur(d[None],(3,1))[0]; o=[]

@@ -14,10 +14,16 @@ def edits(a, b):
     return p[-1]
 
 
+HIN = str.maketrans('०१२३४५६७८९', '0123456789')
+
+
 def value(t):
     """the number a piece of text stands for, or None"""
-    t = re.sub(r'(?i)^(rs\.?|₹)\s*', '', t.strip()); t = re.sub(r'(/-|/=|-/|=)$|[.=]\s?00$', '', t).replace(',', '').replace(' ', '')
-    return float(t) if re.fullmatch(r'\d{1,9}(\.\d{1,2})?', t) else None
+    t = re.sub(r'(?i)^(rs\.?|₹)\s*', '', t.strip().translate(HIN)); t = re.sub(r'\s*(?<=\d)(/-|/=|-/|=|[1l|]-|/|-)$', '', t)
+    if re.search(r'\d', t) and re.search(r'[^\W\d_]', t) and len(re.findall(r'\d', t)) >= 2 * len(re.findall(r'[^\W\d_]', t)): t = t.translate(DIG)
+    t = re.sub(r'[.=]\s?00$', '', t) if re.search(r'\d[.=]\s?00$', t) else t
+    if re.fullmatch(r'\d{1,3}([.,]\d{2,3})*[.,]\d{3}', t): return float(re.sub(r'\D', '', t))                  # 4.280 and 1.72,574 are thousands
+    t = t.replace(',', ''); return float(t) if re.fullmatch(r'\d{1,9}(\.\d{1,2})?', t) else None
 
 
 def show(v): return str(int(v)) if v == int(v) else f'{v:.2f}'
@@ -52,10 +58,37 @@ def solve(tok, amount):
             for a, ac in A:
                 base = ac + .02 * i + .01 * (len(tok) - 1 - j2)              # the quantity stands early in the row, the rate late
                 if abs(q * r - a) < .01: offer(base + qc + rc, q, r, a, (i, i2), (j, j2)); continue
-                if r and a % r == 0 and a / r < 5000: e = edits(show(a / r), qs); e <= min(2, .5 * len(show(a / r)) + .4) and offer(base + e + rc, a / r, r, a, (i, i2), (j, j2))
-                if q and qc == 0 and a % q == 0: e = edits(show(a / q), rs); e <= min(2, .5 * len(show(a / q)) + .4) and offer(base + e, q, a / q, a, (i, i2), (j, j2))
+                if r and a % r == 0 and a / r < 5000: e = edits(show(a / r), qs); e <= (1 if len(show(a / r)) < 5 else 2) and len(show(a / r)) > 1 and offer(base + e + rc, a / r, r, a, (i, i2), (j, j2))
+                if q and qc == 0 and a % q == 0: e = edits(show(a / q), rs); e <= (1 if len(show(a / q)) < 5 else 2) and len(show(a / q)) > 1 and offer(base + e, q, a / q, a, (i, i2), (j, j2))
             if qc == rc == 0 and q >= 2 and r >= 5: e = edits(show(q * r), show(A[0][0])); e <= 2 and len(show(q * r)) >= 4 and offer(1 + e + .02 * i + .01 * (len(tok) - 1 - j2), q, r, q * r, (i, i2), (j, j2))
+    if best is None and len(A) and A[0][0]:                                  # one number is unreadable or missing, but the division comes out even: hardly ever by chance
+        for (v, vs, j, j2, vc) in N:
+            q = A[0][0] / v if v else 0
+            if vc or v < 12 or q != int(q) or not 1 <= q <= 9999: continue
+            early = [i for i in range(j) if not (i == 0 and re.fullmatch(r'\W*\w{1,2}\W+', tok[i]))]
+            if v >= 30 and j >= len(tok) - 2 and early:
+                i = next((i for i in early if i + 1 < len(tok) and re.sub(r'\W', '', tok[i + 1]).lower() in UNIT), None)
+                i = i if i is not None else next((i for i in early if re.search(r'\d', tok[i]) and size(tok[i]) is None or len(re.sub(r'\W', '', tok[i])) <= 3), None)
+                i is not None and q < 1000 and offer(2.2, q, v, A[0][0], (i, i), (j, j2))
+            elif len(N) == 1: offer(2.6, v, q, A[0][0], (j, j2), (len(tok), len(tok) - 1))
     return best if best and best[0] < 3.2 else None
+
+
+def best_of(t):
+    """the row's words -> (words before the amount, solution); the amount may be cut in two, or stuck to the rate"""
+    while t and not re.search(r'\d', t[-1]) and len(t[-1]) <= 2: t = t[:-1]
+    if len(t) < 2: return None
+    H = [(t[:-1], t[-1], 0.)]; v = value(t[-1])
+    if len(t) > 3 and re.fullmatch(r'[\d,]{1,4}', t[-2].translate(HIN)) and re.fullmatch(r'[\d,]{2,4}(\.\d\d)?(/-|/=|=)?', t[-1]): H.append((t[:-2], t[-2] + t[-1], .4))
+    seen = [x for i, x in enumerate(t[:-1]) if value(x) is not None and size(x) is None and not (i == 0 and re.search(r'\W$', x))]
+    if v and v == int(v) and len(show(v)) >= 4 and len(seen) < 2:                  # only when no other number could be the rate
+        d = show(v); H += [(t[:-1] + [d[:c]], d[c:], .5) for c in range(1, len(d) - 1) if d[c] != '0' and len(d) - c >= len(d[:c])]
+    best = None
+    for tok, am, c in H:
+        if len(tok) < 2: continue
+        q = solve(tok, am)
+        if q and (best is None or q[0] + c < best[1][0]): best = (tok, (q[0] + c,) + q[1:])
+    return best
 
 
 def guess(tok, a):
@@ -69,11 +102,12 @@ def guess(tok, a):
 def handbill(R):
     """rows of pieces -> dict(rows, y, checked, total) or None when the sums do not show a bill"""
     P = []; loose = []
-    words = lambda q: re.sub(r'([^\W\d_]{2,})(\d{2,})(?=\s|$)', r'\1 \2', ' '.join(g.text for g in q)).split()
+    words = lambda q: re.sub(r'([^\W\d_]{2,})(\d{2,})(?=\s|$)', r'\1 \2', re.sub(r'(?i)(?<![\w/])(\d[\doO]{0,3})(pcs?|kgs?|mtr?|ltr|doz|dz|box|set|nos|pkt|bag|gm)(?![^\W\d_])', r'\1 \2 ', ' '.join(g.text for g in q).translate(HIN))).split()
     for k, r in enumerate(R):
         if len(r) < 2: continue
         t = words(r); last = value(r[-1].text) is not None; am = r[-1].text if last else t[-1]; tok = words(r[:-1]) if last else t[:-1]
-        s = solve(tok, am) if value(am) and len(tok) >= 2 else None
+        s = best_of(t)
+        if s: tok, s = s
         if s: P.append((k, tok, s))
         elif (value(am) or 0) >= 100 and len(tok) >= 2: loose.append((k, tok, guess(tok, value(am))))
     cand = sum(len(r) >= 2 and value(r[-1].text) is not None and value(r[-1].text) >= 100 and len(' '.join(g.text for g in r).split()) >= 3 for r in R[P[0][0]:P[-1][0] + 1]) if P else 0
@@ -82,18 +116,29 @@ def handbill(R):
     for n, (k, tok, (c, q, rt, a, x, y)) in enumerate(P, 1):
         sz = un = ''; it = []
         for i, w in enumerate(tok):
-            if x[0] <= i <= x[1] or y[0] <= i <= y[1] or i < x[0]: continue
+            if x[0] <= i <= x[1] or y[0] <= i <= y[1] or i == 0 < x[0] and re.fullmatch(r'\W*([\dSsIilO]{1,2}|\w)\W*', w) or not re.search(r'\w', w): continue          # the row's own number is not part of the item
             z = size(w) if not sz and not it else None; u = UNIT.get(re.sub(r'\W', '', w).lower())
             if z: sz = z
             elif u and not un and i == x[1] + 1: un = u
             elif i == x[1] + 1 and len(re.sub(r'\W', '', w)) <= 1: continue                  # a pen mark after the quantity
             else: it.append(w)
         rows.append([str(n), '' if q is None else show(q), un, sz, ' '.join(it), '' if rt is None else show(rt), show(a), c])
-    S = sum(float(r[6]) for r in rows); Q = sum(float(r[1] or 0) for r in rows); total = None; end = P[-1][0]
+    S = sum(float(r[6]) for r in rows); low = [v for r in R[P[-1][0] + 1:P[-1][0] + 5] for g in r for v in [value(g.text)] if v and v >= max(float(r[6]) for r in rows)]
+    if low and S not in low and not any(v * 10 == S for v in low):                       # the written total disagrees: is there exactly one row whose change makes everything fit?
+        fit = []
+        for v in low:
+            for r, (k, tok, q) in zip(rows, P):
+                a = float(r[6]) + v - S; rt = float(r[5] or 0); raw = [re.sub(r'\D', '', t.translate(HIN).translate(DIG)) for t in tok if re.search(r'\d', t.translate(HIN))]
+                if a <= 0 or edits(show(a), show(float(r[6]))) > 2 and q[0] < 99: continue
+                if rt and a % rt == 0 and any(edits(show(a / rt), t) <= (0 if len(show(a / rt)) < 3 else 1) for t in raw): fit.append((r, show(a / rt), r[5], a))
+                elif r[1] and a % float(r[1]) == 0 and any(edits(show(a / float(r[1])), t) <= (0 if len(show(a / float(r[1]))) < 3 else 1) for t in raw): fit.append((r, r[1], show(a / float(r[1])), a))
+        if len(fit) == 1: r, r[1], r[5], a = fit[0]; r[6] = show(a); r[7] = 1.; S = sum(float(r[6]) for r in rows)
+    Q = sum(float(r[1] or 0) for r in rows); total = None; end = P[-1][0]
     for k in range(end + 1, min(len(R), end + 5)):                                    # the total written below, read or nearly read
         for g in R[k]:
             v = value(g.text)
-            if v and edits(show(v), show(S)) <= (1 if len(show(S)) < 6 else 2): total = S; end = max(end, k)
+            if v and (v == S or v * 10 == S or edits(show(v), show(S)) <= 1 and len(show(S)) >= 5 and all(r[7] < .85 for r in rows)): total = S; end = max(end, k)       # a total is only called right when it matches
+            elif v and edits(show(v), show(S)) <= 2 and len(show(S)) >= 4: end = max(end, k)
             elif v and abs(v - Q) < .01: end = max(end, k)
     use = [j for j in range(8) if j == 7 or any(r[j] for r in rows)]; H = ['No', 'Qty', 'Unit', 'Size', 'Item', 'Rate', 'Amount']
     T = [[H[j] for j in use if j < 7]] + [[r[j] for j in use if j < 7] for r in rows]; f = [''] * len(T[0]); f[T[0].index('Qty')] = show(Q); f[-1] = show(S); f[0] = 'Total'; T.append(f)

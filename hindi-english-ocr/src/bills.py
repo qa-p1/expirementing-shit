@@ -9,6 +9,8 @@ def load_bank(k):
         import json;D=json.load(open('data/bank/bad.json'))              # found by letting each writer write known words and numbers and reading them
         for w,q in D['letters']: [B[w].pop(c,None) for c in list(B.get(w,{})) if c.isalpha() and c.isupper()==(q=='up')]
         for w,c in D['digits']: w in B and B[w].pop(c,None)
+    H=pickle.load(open(f'data/bank/hindi_digits_{k}.pkl','rb'))              # Hindi digits come from a public set without writer names
+    for d in B.values(): d.update(H)
     return {w:d for w,d in B.items() if sum(c in d for c in '0123456789')==10}
 ITEMS='shirt pant jeans jogger lower tshirt kurta kurti saree suit top frock legging jacket hoodie cap socks belt cotton lycra denim silk rayon wool net print plain check black white blue red green grey navy pink yellow full half baby kids mens ladies girls boys fancy polo collar round neck cargo short trouser track dress cloth roll bag box packet dozen rice sugar atta dal tea oil soap salt milk ghee flour poha besan masala turmeric chilli wire bulb switch pipe tape nut bolt screw paint brush cement sand brick steel rod sheet glass door lock hinge handle paper pen file copy register labour freight packing cartage discount advance balance total cash credit paid due old new big small medium large single double wide'.split()
 UNITS=['Pc','Pcs','pc','pcs','PCS','Kg','kg','KG','Mtr','mtr','Ltr','Doz','doz','Box','Set','Nos','Bag','gm','Pkt','No']
@@ -47,7 +49,7 @@ def text(r):
     if k<.95: return r.choice(['No.','Bill No.','No','Mob.','Ph.'])+' '+(str(r.randint(6*10**9,10**10-1)) if r.random()<.45 else str(r.randint(1,9999)))
     if k<.97: return str(r.randint(6*10**9,10**10-1))
     return item(r)
-UP={'X':'x'}
+HD=.06;DEV=str.maketrans('0123456789','०१२३४५६७८९')
 def pen(h,w): return np.zeros((h,w),np.float32)
 class Hand:
     """one person's writing for one line"""
@@ -114,11 +116,14 @@ def words(k):
         P=pickle.load(open(f'data/bank/words_{l}_{k}.pkl','rb'));[IDX.setdefault(t,[]).append(a) for t,a in P if tidy(a)];WORDS[l]=[(t,) for t in sorted({t for t,_ in P if t in IDX})]
 def make(r,B,W,t=None):
     for _ in range(20):
-        s=t or text(r);u=''.join(x.split('\x02')[-1] for x in s.split('\x01'));al=any(c.isalpha() and c!='x' for c in u);w=r.choice(W[1] if al else W[0]);D=B[w];s=s if all(not c.isalpha() or c in D or c in 'xX' for c in u) else None
+        s=t or text(r)
+        if t is None and r.random()<HD: s=s.translate(DEV)
+        u=''.join(x.split('\x02')[-1] for x in s.split('\x01'));al=any(c.isalpha() and c!='x' for c in u);w=r.choice(W[1] if al else W[0]);D=B[w];s=s if all(not c.isalpha() or c in D or c in 'xX' for c in u) else None
         if not s: continue
         C=Hand(r,B,w).line(s)
         if C is not None and C.shape[1]<1500: return paper(r,C),s.replace('\x01','').replace('\x02','')
-if __name__=='__main__':
+if __name__=="__main__":
+    if len(sys.argv)>5: HD=float(sys.argv[5])
     from shard import Writer;k,o,n,sd=sys.argv[1],sys.argv[2],int(sys.argv[3]),int(sys.argv[4]);r=random.Random(sd);B=load_bank(k);W=[sorted(B),sorted(w for w in B if sum(c.isalpha() for c in B[w])>=20)];S=Writer(o);words(k)
     for _ in range(n):
         q=make(r,B,W)
