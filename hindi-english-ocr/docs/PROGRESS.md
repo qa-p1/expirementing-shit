@@ -375,3 +375,28 @@ A digit in the middle of a word ("sch6me", some people write e like a 6) no long
 ### End of the main run, and a second big reader
 Version 2's main run ended at step 40,056. From step 28,000 on the scores only wobbled, so more of the same would have been wasted. The average of three moments (steps 20,000, 28,000, 40,056; `src/soup.py`) makes about 2% fewer mistakes than any single one and becomes the new Mini Pini.
 Max's extra depth never made it better than Mini Pini. Replacement: a second big reader trained on lines stretched 1.5 times (`WIDE=1.5`), which sees more columns of squeezed writing. Max is then Mini Pini + Fast + the stretched reader, and all three judge every proposal. In the browser each big reader works on its own core; if the page ever dies while reading, the next visit uses one worker only.
+
+### Version 2 finished: Mini Pini and Fast
+Fast was trained for 75 minutes from the finished Max's soft answers, then blended with 20% of its old weights (`runs/s5`: quick English 7.46 to 6.55, clean Hindi words 4.85 to 4.42, at a small cost on squeezed cells). The same blend makes Mini Pini worse, so it stays as it is. Letters wrong (%), up to 600 lines per exam, each version through its own complete reader, on the exact files of the app:
+
+| exam | first release (17 MB) | app before (31 MB Max) | new Fast (3.4 MB) | new Mini Pini (17 + 3.4 MB) |
+|---|---|---|---|---|
+| Hindi pages | 8.56 | 3.98 | 3.63 | 3.32 |
+| English pages | 5.17 | 2.69 | 2.66 | 2.28 |
+| clean Hindi words | 3.43 | 3.62 | 3.89 | 2.75 |
+| wild Hindi words | 5.90 | 7.70 | 6.30 | 4.90 |
+| quick English | 6.90 | 7.26 | 7.11 | 6.08 |
+| messy lines | 6.52 | 5.25 | 5.33 | 4.70 |
+| real photos | 6.74 | 6.86 | 4.72 | 3.13 |
+| new Hindi words | 4.41 | 2.68 | 2.01 | 0.92 |
+| new English words | 6.20 | 1.66 | 1.58 | 1.30 |
+| dates | 20.46 | 11.81 | 7.93 | 6.11 |
+| numbers | 4.86 | 1.83 | 1.48 | 1.06 |
+| bill lines | 7.55 | 2.85 | 2.27 | 1.74 |
+| bill cells | 11.18 | 2.12 | 1.70 | 1.29 |
+| squeezed cells | 31.07 | 13.85 | 7.08 | 4.75 |
+| capitals | 6.70 | 5.97 | 2.86 | 2.13 |
+| printed Hindi words | 0.32 | 0.46 | 0.83 | 0.51 |
+| average of 18 | 7.64 | 4.60 | 3.46 | 2.64 |
+
+Settings (blend, word repair, partner weight) were chosen on 300 lines of ten of these exams, so a small part of the gain there is tuning.

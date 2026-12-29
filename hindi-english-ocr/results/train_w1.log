@@ -1,0 +1,27 @@
+Loading weights:   0%|          | 0/269 [00:00<?, ?it/s]Loading weights: 100%|██████████| 269/269 [00:00<00:00, 6645.43it/s]
+init <All keys matched successfully>
+180 shards {'print_hi': 2.5, 'font_hi': 0.6, 'print_en': 1.2, 'font_en': 0.6, 'invoice': 1.0, 'mixed': 0.4, 'random': 0.3, 'hand_hi': 3.5, 'hand_en': 6.0, 'gnhk': 2.2, 'ht_hand': 3.5, 'ht_print': 0.4, 'short': 0.5, 'bentham': 1.2, 'receipt': 1.0, 'notes_en': 2.5, 'notes_u': 0.0, 'real_print': 1.0, 'real_print_hi': 1.0, 'scene_hi': 0.05, 'skip': 0.0, 'wild_hi': 3.0, 'wild_u': 0.0, 'page_hi': 4.5, 'page_en': 3.0, 'page_messy': 2.2, 'word_in': 1.5, 'number': 2.2, 'bill': 9.0, 'note_hi': 1.0, 'mybill': 2.2, 'word_ssl': 5.0, 'num_ssl': 2.5, 'word_hi': 5.0, 'wild_v': 7.0, 'real_hand': 14.0, 'date': 13.0, 'tight': 8.0, 'shop': 2.5, 'caps': 3.5}
+100 loss 0.130 kd 0.000 643 img/s 1.5min lr 1.3e-04
+200 loss 0.128 kd 0.000 603 img/s 2.5min lr 2.7e-04
+300 loss 0.129 kd 0.000 948 img/s 3.5min lr 4.0e-04
+400 loss 0.136 kd 0.000 779 img/s 4.4min lr 4.0e-04
+500 loss 0.128 kd 0.000 949 img/s 5.3min lr 4.0e-04
+600 loss 0.139 kd 0.000 809 img/s 6.2min lr 3.9e-04
+700 loss 0.158 kd 0.000 935 img/s 7.2min lr 3.9e-04
+800 loss 0.137 kd 0.000 765 img/s 8.1min lr 3.9e-04
+900 loss 0.119 kd 0.000 1005 img/s 9.0min lr 3.9e-04
+1000 loss 0.097 kd 0.000 1100 img/s 9.9min lr 3.8e-04
+1100 loss 0.133 kd 0.000 774 img/s 10.8min lr 3.8e-04
+1200 loss 0.153 kd 0.000 856 img/s 11.7min lr 3.8e-04
+1300 loss 0.135 kd 0.000 992 img/s 12.6min lr 3.7e-04
+1400 loss 0.135 kd 0.000 1087 img/s 13.5min lr 3.7e-04
+1500 loss 0.139 kd 0.000 719 img/s 14.5min lr 3.7e-04
+1600 loss 0.145 kd 0.000 979 img/s 15.4min lr 3.6e-04
+1700 loss 0.148 kd 0.000 745 img/s 16.3min lr 3.6e-04
+1800 loss 0.139 kd 0.000 987 img/s 17.2min lr 3.5e-04
+1900 loss 0.113 kd 0.000 1070 img/s 18.1min lr 3.5e-04
+2000 loss 0.160 kd 0.000 843 img/s 19.0min lr 3.4e-04
+2100 loss 0.127 kd 0.000 824 img/s 19.9min lr 3.4e-04
+2200 loss 0.158 kd 0.000 917 img/s 20.8min lr 3.3e-04
+2300 loss 0.114 kd 0.000 1065 img/s 21.7min lr 3.2e-04
+2400 loss 0.141 kd 0.000 759 img/s 22.7min lr 3.2e-04
