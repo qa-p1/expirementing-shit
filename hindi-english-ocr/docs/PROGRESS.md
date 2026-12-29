@@ -436,3 +436,16 @@ Two rounds: a strong reader labels everything, a stronger one corrects all unsur
 `src/handprint.py` and `src/handprint2.py` tell handwriting from print (91% of the handwriting kept, 15% of the print let through, 95 lines marked by eye). Lines in other languages and pictures that stand in an exam are left out (`src/duetpack.py`).
 
 Added while the labelling ran: 121 batches (12,147 lines), mainly what the first pack lacked, whole Hindi lines. 5,999 Hindi lines from 867 pages and 2,373 English lines from 407 pages (ICDAR 2024 test pages, which have no answers; only lines our own readers were not sure about, `src/pagecut.py`), 3,684 more office lines. Pack in total: 62,937 lines, 482 batches.
+
+### The labels are back
+61,281 lines were labelled (12 of 482 batches never came back). Hidden check lines marked "ok", wrong letters: photos 1.1%, Hindi words 2.3%, office 3.3%, Hindi lines 3.5% (many of the "mistakes" are misspellings of the writer that the official answer corrected). `src/duetbuild.py` keeps a line when it is marked ok (Hindi words also need a second reader), or marked unsure and another reader reads the same.
+
+| Kind | Training lines | New test lines (pages never trained on) | Mini Pini today, wrong letters | Fast today |
+|---|---|---|---|---|
+| Office scans | 16,864 | 404 | 13.9% | 17.0% |
+| Phone photos | 7,159 | 351 | 5.9% | 7.7% |
+| Hindi words | 13,680 | 400 | 9.2% | 11.6% |
+| Hindi lines | 5,413 | 303 | 3.8% | 3.9% |
+| English lines | 2,344 | - | - | - |
+
+These tests hold only hard lines (lines our readers were unsure about, except for the office scans), and their answers were written by the same labeller, so they show progress, not the everyday error rate. Next: training on Modal (`colab/modal_train.py`).
