@@ -407,3 +407,9 @@ A second big reader on stretched lines (54 of 75 planned minutes, then stopped) 
 - The second worker only gets work after it has answered: tested silent, forbidden, missing and low-memory, same text each time.
 - Highlighted words: Mini Pini marks 6% of the words and catches 30 to 40% of its mistakes; Fast alone uses a stricter rule (about 60% of its marks are right).
 - Colab units: 133.8 at the start of version 2, 9.96 left.
+
+## Before the next round: what would help (research only, nothing trained)
+Letters wrong (%), Mini Pini alone, 100 random lines each, own training lines / new people: quick English 2.4 / 7.1, English pages 1.0 / 2.4, Hindi pages 1.4 / 3.5, messy 0.4 / 4.6, numbers 0.2 / 1.2, bill lines 0.9 / 1.5, clean Hindi words 0.5 / 3.4. So it needs more writers, not more size.
+- Literature: more capacity does not help on unfamiliar handwriting (arXiv 2411.17332); fine-tuning on a new writer cuts mistakes by 25% with 16 lines and 50% with 256 (arXiv 2302.06308); generated handwriting helps mainly when there is almost no real data (arXiv 2508.09936).
+- New source: scanned office documents (`pixparse/idl-wds`, about 19 million pages, with text and confidence from a commercial reader). In 432 documents, 199 had an unsure line of several words; of 84 such lines looked at, about 19 were handwriting, nearly all by different people. That is at least 1 document in 10. English only.
+- Looked at and not used: 25 other handwriting sets (Spanish, other languages, copies of IAM, computer-made, prescriptions).
