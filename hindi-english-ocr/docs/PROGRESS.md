@@ -419,3 +419,6 @@ The scanner called anything a table when two rows had three pieces that roughly 
 
 ### Sonnet 5.6 as a labeller (blind, 380 exam lines)
 Letters wrong without punctuation and capitals, Sonnet / Mini Pini: all English 1.4 / 2.6, quick English 2.0 / 4.1, dates 1.8 / 5.9, messy 2.1 / 3.4, English pages 0.9 / 0.7, all Hindi 5.2 / 4.3, Hindi pages 5.7 / 4.6, single Hindi words 2.6 / 1.1. On the 297 lines where both agree only 0.84% of the letters are wrong; where they differ Sonnet is closer 41 times and Mini Pini 32 times. So: a better teacher for English, only a second opinion for Hindi. Small sample, and Mini Pini has trained on other pages of the Hindi collections.
+
+### Correction: Sonnet is better in Hindi too, or at least not worse
+The Hindi result above was measured against answer sheets that are sometimes wrong, and the owner doubted it. So 40 new random lines were judged by eye against the ink (capitals, spaces and punctuation ignored). Lines without a mistake, Sonnet / Mini Pini: English 18 / 13 of 20, Hindi 19 / 16 of 20. All 31 Hindi lines of the big test where the two differ were also judged by eye with the names hidden (some had been seen before, so not fully blind): Sonnet better 12, Mini Pini 9, too close 10. So Sonnet is a usable teacher for both languages; the Hindi lead is small.
