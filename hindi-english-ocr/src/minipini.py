@@ -263,6 +263,21 @@ def columns(R, tol=.1):
     return C
 
 
+def regular(T, C):
+    """is this really a table, and not a drawing, a formula or a sentence with wide gaps? Column headings or amounts prove it; otherwise the cells must stand in line and be filled"""
+    full = [r for r in T if len(r) >= 3]; P = [g for r in full for g in r]; H = med([g.h for g in P]); txt = ' '.join(g.text for g in P)
+    if len(HEADS.findall(' '.join(g.text for r in T[:3] for g in r))) >= 2 or len(re.findall(r'\d\.\d\d(?!\d)', txt)) >= 4: return True
+    if len(full) < 3 or sum(not re.search(r'[^\W_]', g.text) for g in P) >= .25 * len(P): return False
+    col = {}
+    for i, r in enumerate(full):
+        for g in r: k = max(range(len(C)), key=lambda c: min(g.x1, C[c][1]) - max(g.x0, C[c][0])); q = col.setdefault(k, {}); a, b = q.get(i, (g.x0, g.x1)); q[i] = (min(a, g.x0), max(b, g.x1))
+    n = sum(len(q) for q in col.values()); ok = 0
+    for q in col.values():
+        if len(q) < 2: continue
+        ok += max(sum(abs(v - med(V)) <= .8 * H for v in V) for V in ([a for a, b in q.values()], [b for a, b in q.values()], [(a + b) / 2 for a, b in q.values()]))
+    return n >= .5 * len(full) * len(C) and ok >= .8 * n
+
+
 def find_tables(R):
     """runs of rows with 3+ aligned pieces. -> [(first row, last row, columns)]"""
     out = []; i = 0
@@ -277,7 +292,7 @@ def find_tables(R):
         T = R[i:last + 1]; full = [r for r in T if len(r) >= 3]
         if len(full) >= 2:
             C = columns(full); L = [len(g.text) for r in full for g in r]
-            if len(C) >= 3 and sum(L) / len(L) < 28 and med([len(r) for r in full]) >= .6 * len(C): out.append((i, last, C)); i = last + 1; continue
+            if len(C) >= 3 and sum(L) / len(L) < 28 and med([len(r) for r in full]) >= .6 * len(C) and regular(T, C): out.append((i, last, C)); i = last + 1; continue
         i += 1
     return out
 
