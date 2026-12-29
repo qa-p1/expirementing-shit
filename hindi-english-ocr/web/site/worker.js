@@ -5,8 +5,8 @@ ort.env.wasm.wasmPaths = { wasm: new URL('ort-wasm-simd-threaded.wasm', location
 
 const say = (type, data) => postMessage({ type, ...data });
 const store = {};
-const PARTNER = { max: 'fast', best: 'fast' }; // Fast reads everything first; what it is not sure about goes to the bigger reader, and where they differ all judge every proposal
-const BIG = { max: 'best' }, THIRD = { max: 'wide' }, file = m => BIG[m] || m, team = m => [file(m), PARTNER[m], THIRD[m]].filter(Boolean); // Max is Mini Pini, Fast and a second big reader that sees the line stretched 1.5 times
+const PARTNER = { best: 'fast' }; // Fast reads everything first; what it is not sure about goes to the bigger reader, and where they differ all judge every proposal
+const BIG = {}, THIRD = {}, file = m => BIG[m] || m, team = m => [file(m), PARTNER[m], THIRD[m]].filter(Boolean); // room for a third reader that sees the line stretched 1.5 times; tried, and not better than two
 let chars, words;
 
 async function bytes(url, label) {
@@ -39,7 +39,7 @@ async function session(name, keep = [name]) {
 
 /* A second worker reads every other piece on another processor core. It gets the reader's bytes from here, so nothing is downloaded twice.
    If it cannot start or fails, this worker reads everything itself. */
-const PHONE = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent || ''), lent = new Set(); // on a phone only the small reader is doubled: two big ones could need too much memory
+const PHONE = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent || ''), sent = new Set(), lent = new Set(); // on a phone only the small reader is doubled: two big ones could need too much memory
 let light = false, mate = null; let asked = 0; const asks = new Map(), HELPER = self.name === 'mate';
 function lend(name, b, keep) {
   if (HELPER || light || mate === false || (navigator.hardwareConcurrency || 1) < 4 || PHONE && name !== 'fast' && name !== THIRD.max) return false;
@@ -48,9 +48,10 @@ function lend(name, b, keep) {
       mate = new Worker('worker.js', { name: 'mate' });
       const stop = () => { mate && mate.terminate(); mate = false; asks.forEach(f => f(null)); asks.clear(); };
       mate.onerror = e => { e.preventDefault?.(); stop(); };
-      mate.onmessage = e => { if (e.data.fail) return stop(); const f = asks.get(e.data.ask); asks.delete(e.data.ask); f && f(e.data.r); };
+      mate.onmessage = e => { if (e.data.fail) return stop(); if (e.data.up) return lent.add(e.data.up); // only a reader that has answered gets work
+        const f = asks.get(e.data.ask); asks.delete(e.data.ask); f && f(e.data.r); };
     }
-    mate.postMessage({ lend: name, b, keep }, [b.buffer]); lent.add(name); return true;
+    mate.postMessage({ lend: name, b, keep }, [b.buffer]); sent.add(name); return true;
   } catch { mate = false; return false; }
 }
 const away = name => ({ // a reader that lives in the other worker; if that one fails, it is loaded here
@@ -316,12 +317,13 @@ const pause = () => new Promise(ok => { const c = new MessageChannel(); c.port1.
 async function share(L, model, note) { // two workers take the next unread piece in turn
   const R = []; let i = 0, n = 0;
   const work = async far => {
+    while (far && mate && i < L.length && !team(model).every(m => lent.has(m))) await new Promise(ok => setTimeout(ok, 40));
     while (i < L.length && (!far || mate)) {
       const k = i++; R[k] = (far && await ask(L[k], model)) || await readStrip(L[k], model); n++; if (note) say('reading', { done: n, all: L.length });
       if (!far) await pause(); // lets the other worker's answers in
     }
   };
-  await Promise.all(mate && !THIRD[model] && team(model).every(m => lent.has(m)) && L.length > 3 ? [work(true), work(false)] : [work(false)]);
+  await Promise.all(mate && !THIRD[model] && team(model).every(m => sent.has(m)) && L.length > 3 ? [work(true), work(false)] : [work(false)]);
   return R;
 }
 let shelf = null; // the word list sorted by length, with a fingerprint of the letters in each word
@@ -371,7 +373,7 @@ async function readStrip(s, model) {
   }
   const parts0 = text.split(/\s+/).filter(Boolean); if (parts0.length === d.wl.length) text = mend(parts0, d.wl, Z, C);
   const U = text.split(' '), E = e && !quick ? e.text.split(' ') : null; // a word is doubtful when its letters are, or when the two readers differ or no word list knows it and it was not read clearly
-  const doubt = (w, i) => w.length > 1 && (d.wl[i] < .6 || d.wl[i] < .8 && (prior(w) < -15 || E !== null && (E.length !== U.length || E[i] !== w)));
+  const doubt = (w, i) => w.length > 1 && (!PARTNER[model] ? d.wl[i] < .45 || d.wl[i] < .65 && prior(w) < -15 : d.wl[i] < .6 || d.wl[i] < .8 && (prior(w) < -15 || E !== null && (E.length !== U.length || E[i] !== w)));
   return { q: PARTNER[model] ? null : p, text: fixdate(text.replace(/\s+/g, ' ').trim()), conf: d.conf, unsure: U.length === d.wl.length ? U.filter(doubt) : [] };
 }
 
@@ -844,7 +846,7 @@ let line = Promise.resolve();
 if (HELPER) onmessage = e => { line = line.then(async () => { // one job after the other
   const { lend: name, b, ask: k, s, model, run, o, P } = e.data;
   try {
-    if (name) { await lists(); for (const q of Object.keys(store)) if (!e.data.keep.includes(q)) { await store[q].release?.(); delete store[q]; } store[name] = await ort.InferenceSession.create(b, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }); }
+    if (name) { await lists(); for (const q of Object.keys(store)) if (!e.data.keep.includes(q)) { await store[q].release?.(); delete store[q]; } store[name] = await ort.InferenceSession.create(b, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }); postMessage({ up: name }); }
     else if (run) { const z = (await store[run].run({ x: new ort.Tensor('float32', o, [1, 1, 48, P]) })).p; postMessage({ ask: k, r: { data: z.data, dims: [...z.dims] } }); }
     else postMessage({ ask: k, r: await readStrip(s, model) });
   } catch { postMessage({ fail: true }); }

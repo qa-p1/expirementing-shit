@@ -5,7 +5,7 @@ def strip(im):
     if im.shape[1]*48<40*im.shape[0]:n=int((56-im.shape[1]*48/im.shape[0])/2*im.shape[0]/48)+1;im=cv2.copyMakeBorder(im,0,0,n,n,cv2.BORDER_CONSTANT,value=int(np.percentile(im,85)))
     w=max(8,min(2400,round(im.shape[1]*48/im.shape[0])));return ink(cv2.resize(im,(w,48),interpolation=cv2.INTER_AREA if im.shape[0]>48 else cv2.INTER_CUBIC))
 def odds(s,m):w=m.shape[1];m=cv2.copyMakeBorder(m,0,0,0,(-w)%8+8,cv2.BORDER_CONSTANT,value=127);return s.run(None,{'x':((m.astype(np.float32)/255-.5)/.5)[None,None]})[0][0][:w//4+1].astype(np.float64)
-G=[(b,s) for b in(0,.5,1.) for s in(0,.35,.7)]+[(9,0),(9,.7)]
+G=[(b,s) for b in(0,.5,1.) for s in(0,.35,.7,1.)]+[(9,0),(9,.7)]
 def run(a):
     R=Reader(sys.argv[1],'exp/words.bin',1,partner=sys.argv[2]);X=sess(sys.argv[3],1);O=[]
     for b in a:
@@ -24,8 +24,7 @@ def run(a):
             if len(T)==len(wd) and cf:
                 i=0;conf=[]
                 for m_ in re.finditer(r'\S+',D[j][0]):conf.append(min(cf[m_.start():m_.end()]))
-                if len(use)==1:t=R.mend(T,conf,[(P,W,Q)[j]])
-                else:t=R.mend(T,conf,[(P,W,Q)[k] for k in use[:2]]) if len(use)==2 else R.mend(T,conf,[P,Q])
+                t=R.mend(T,conf,[(P,W,Q)[k] for k in use],[(p1,be,sm)[k] for k in use])
             r.append(fixdate(' '.join(t.split())))
         O.append(r)
     return O

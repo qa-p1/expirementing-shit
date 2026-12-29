@@ -7,7 +7,7 @@ const ort = { env: { wasm: {} }, Tensor: class { constructor(t, d, s) { this.dat
   for (const e of J) {
     const S = k => ({ run: async () => ({ p: { data: F.subarray(e[k][0], e[k][0] + e[k][1] * e[k][2]), dims: [1, e[k][1], e[k][2]] } }) });
     const no = { run: async () => { throw Error('not needed on the desktop'); } }; store.best = e.big ? S('big') : no; store.wide = e.third ? S('third') : no; store.fast = S('small'); store.det = {};
-    const P = Math.ceil((e.W + 8) / 8) * 8, r = await readStrip({ o: new Float32Array(48 * P), W: e.W, P }, J.some(e => e.third) ? 'max' : 'best').catch(() => { const [a, T, C] = e.small, d = decode(F.subarray(a, a + T * C), Math.min(T, (e.W >> 2) + 1), C); return { text: 'NOT QUICK ' + d.text + ' ' + d.wl + ' ' + d.text.split(' ').map(prior), unsure: [] }; });
+    const P = Math.ceil((e.W + 8) / 8) * 8, r = await readStrip({ o: new Float32Array(48 * P), W: e.W, P }, 'best').catch(() => { const [a, T, C] = e.small, d = decode(F.subarray(a, a + T * C), Math.min(T, (e.W >> 2) + 1), C); return { text: 'NOT QUICK ' + d.text + ' ' + d.wl + ' ' + d.text.split(' ').map(prior), unsure: [] }; });
     if (r.text === e.text) same++; else bad.push([r.text, e.text]); if (r.unsure.join(' ') === e.un.join(' ')) un++;
   }
   console.log('same text', same, 'of', J.length, '| same marks', un, '|', ((Date.now() - t) / J.length).toFixed(0), 'ms each'); bad.slice(0, 12).forEach(b => console.log(JSON.stringify(b)));

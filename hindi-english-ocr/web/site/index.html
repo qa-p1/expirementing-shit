@@ -43,7 +43,7 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 #wait{display:none;margin-bottom:16px}#wait.on{display:block}
 .track{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:6px}.track i{display:block;height:100%;width:0;background:var(--sun)}
 fieldset{border:0;margin:0 0 20px;padding:0}legend{padding:0;margin-bottom:8px;color:#fff;font-weight:600}
-.readers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--deep);border-radius:14px;padding:4px}
+.readers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;background:var(--deep);border-radius:14px;padding:4px}
 .readers label{position:relative;cursor:pointer}.readers input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .readers span{display:block;height:100%;border-radius:10px;padding:10px 12px;color:#ffe3dc;font-size:14px;line-height:1.35}.readers b{display:block;font:600 19px/1.25 "Baloo 2",Mukta,sans-serif;color:#fff}
 .readers input:checked+span{background:var(--sun);color:#3b2000}.readers input:checked+span b{color:#2a1100}.readers input:focus-visible+span{outline:3px solid #fff;outline-offset:2px}.readers input:disabled+span{opacity:.55}.readers input:checked:disabled+span{opacity:1}
@@ -61,8 +61,7 @@ footer{color:#ffe3dc;font-size:15px;padding-bottom:40px}
   </div>
   <fieldset id="pick"><legend id="pickSay">Reader for your next photo</legend><div class="readers">
     <label><input type="radio" name="m" id="m-fast" value="fast"><span><b>Fast</b>3.4 MB. Quickest, for clear text.<i id="s-fast"></i></span></label>
-    <label><input type="radio" name="m" id="m-best" value="best" checked><span><b>Mini Pini</b>20 MB. Reads handwriting well.<i id="s-best"></i></span></label>
-    <label><input type="radio" name="m" id="m-max" value="max"><span><b>Max</b>30 MB. A little more careful, slower.<i id="s-max"></i></span></label>
+    <label><input type="radio" name="m" id="m-best" value="best" checked><span><b>Mini Pini</b>20 MB. The best one, also for handwriting.<i id="s-best"></i></span></label>
   </div></fieldset>
   <div class="desk">
     <div class="photo"><img id="pic" src="sample.jpg" alt="The picture being read"><p id="cap">Sample bill with made-up details. You can also drop or paste a picture.</p></div>
@@ -76,13 +75,13 @@ footer{color:#ffe3dc;font-size:15px;padding-bottom:40px}
   </div>
 </main>
 <footer>
-  <p>A reader is downloaded the first time you use it, plus about 18 MB once for the engine. Highlighted words are the ones to check: about half of them are misread. Tap any text to correct it.</p>
+  <p>A reader is downloaded the first time you use it, plus about 18 MB once for the engine. Highlighted words are worth a second look. Tap any text to correct it.</p>
 </footer>
 <script>
 {
 const $ = i => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const SAMPLE = /*SAMPLE*/{"blocks": [{"text": "श्री गणेश किराना", "parts": ["श्री गणेश किराना"], "type": "heading", "level": 1}, {"text": "सदर बाजार, जयपुर", "parts": ["सदर बाजार, जयपुर"], "type": "paragraph"}, {"text": "बिल नं: 0427  दिनांक: 27/12/2026", "parts": ["बिल नं: 0427", "दिनांक: 27/12/2026"], "type": "pair"}, {"text": "नाम: Rohan Verma", "parts": ["नाम: Rohan Verma"], "type": "paragraph"}, {"type": "table", "rows": [["क्र.", "सामान", "मात्रा", "दर", "राशि"], ["1", "बासमती चावल 5 किलो", "2", "450.00", "900.00"], ["2", "सरसों का तेल 1 लीटर", "3", "165.00", "495.00"], ["3", "Tea Powder 500g", "1", "240.00", "240.00"], ["4", "अरहर दाल 1 किलो", "4", "142.50", "570.00"], ["5", "Notebook A4", "6", "55.00", "330.00"]]}, {"text": "उप योग  2,535.00", "parts": ["उप योग", "2,535.00"], "type": "pair"}, {"text": "छूट  35.00", "parts": ["छूट", "35.00"], "type": "pair"}, {"text": "कुल राशि  ₹ 2,500.00", "parts": ["कुल राशि", "₹ 2,500.00"], "type": "pair"}], "bill": {"date": "27/12/2026", "number": "0427", "name": "Rohan Verma", "items": [{"item": "बासमती चावल 5 किलो", "qty": 2, "rate": 450, "amount": 900, "ok": true}, {"item": "सरसों का तेल 1 लीटर", "qty": 3, "rate": 165, "amount": 495, "ok": true}, {"item": "Tea Powder 500g", "qty": 1, "rate": 240, "amount": 240, "ok": true}, {"item": "अरहर दाल 1 किलो", "qty": 4, "rate": 142.5, "amount": 570, "ok": true}, {"item": "Notebook A4", "qty": 6, "rate": 55, "amount": 330, "ok": true}], "subtotal": 2535, "discount": 35, "total": 2500, "shop": "श्री गणेश किराना", "itemsOk": true, "totalOk": true}, "unsure": [], "turned": 0, "lines": 41, "ms": 3341, "sample": true}/*END*/;
-const SIZE = { fast: 6.8, best: 23.8, max: 33 }, NAME = { fast: 'Fast', best: 'Mini Pini', max: 'Max' }, money = v => '₹ ' + v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const SIZE = { fast: 6.8, best: 23.8 }, NAME = { fast: 'Fast', best: 'Mini Pini' }, money = v => '₹ ' + v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 let photo = null, shown = null, done = {}, W, busy = false, id = 0, last = null, got = {}, dl = null;
 
 function words(box, text, unsure) {
@@ -129,6 +128,7 @@ function wait(t, p) { $('wait').classList.toggle('on', t != null); if (t != null
 const memo = k => { try { return localStorage.getItem(k); } catch { return null; } }, note = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
 if (memo('mp-busy')) { note('mp-light', '1'); note('mp-busy'); }
 const light = memo('mp-light') === '1';
+addEventListener('pagehide', () => note('mp-busy'));
 const model = () => document.querySelector('input[name=m]:checked').value;
 function failed(t) { lock(false); shown = null; wait(null); $('out').textContent = ''; $('sum').textContent = ''; $('info').textContent = ''; $('out').append(el('p', '', 'Could not read this picture. ' + t)); }
 function lock(on) { busy = on; for (const k in NAME) $('m-' + k).disabled = on; }

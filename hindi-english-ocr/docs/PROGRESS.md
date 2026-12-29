@@ -400,3 +400,10 @@ Fast was trained for 75 minutes from the finished Max's soft answers, then blend
 | average of 18 | 7.64 | 4.60 | 3.46 | 2.64 |
 
 Settings (blend, word repair, partner weight) were chosen on 300 lines of ten of these exams, so a small part of the gain there is tuning.
+
+### No Max any more, and the end of round 3
+A second big reader on stretched lines (54 of 75 planned minutes, then stopped) made Max better on squeezed cells (4.75 to 4.19), bill lines (1.74 to 1.64) and cells, worse on real photos and dates: 2.64% on average against 2.64% for Mini Pini, for 17 MB more and more than twice the time. So Max was dropped, and the app has two readers: Fast (3.4 MB) and Mini Pini (17 MB plus Fast). Averaging the two big readers into one was neutral as well. With this data and this size the limit is reached; the next gain has to come from new real handwriting.
+- Printed bills on the phone version with Mini Pini: 98.1% of the cells, shape, total, GSTIN, date, shop and phone 24/24.
+- The second worker only gets work after it has answered: tested silent, forbidden, missing and low-memory, same text each time.
+- Highlighted words: Mini Pini marks 6% of the words and catches 30 to 40% of its mistakes; Fast alone uses a stricter rule (about 60% of its marks are right).
+- Colab units: 133.8 at the start of version 2, 9.96 left.

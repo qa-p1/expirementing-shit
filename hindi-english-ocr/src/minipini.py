@@ -115,7 +115,7 @@ class Reader:
         if len(Z) > 1 and any(c != t for c in C[1:]):  # where the readers differ, all of them judge every proposal
             L = [np.log(np.maximum(z, 1e-6)) for z in Z]; t = max(C, key=lambda c: sum(f * likely(l, [s.i[a] for a in c]) for f, l in zip(F, L)) + sum(F) * .2 * sum(s.lex.word(z) for z in c.split() if s.lex))
         if s.near and PULL and len(t.split()) == len(W): t = s.mend(t.split(), [w[3] for w in W], Z, F)
-        D = t.split(); E = t2.split() if s.p and not quick else None; s.doubt = {i for i in range(len(W)) if len(D) == len(W) and len(D[i]) > 1 and (W[i][3] < .6 or W[i][3] < .8 and (s.lex and s.lex.word(D[i]) < s.lex.oov or E is not None and (len(E) != len(D) or E[i] != D[i])))}
+        D = t.split(); E = t2.split() if s.p and not quick else None; s.doubt = {i for i in range(len(W)) if len(D) == len(W) and len(D[i]) > 1 and ((W[i][3] < .45 or W[i][3] < .65 and s.lex and s.lex.word(D[i]) < s.lex.oov) if not s.p else W[i][3] < .6 or W[i][3] < .8 and (s.lex and s.lex.word(D[i]) < s.lex.oov or E is not None and (len(E) != len(D) or E[i] != D[i])))}
         if len(D) == len(W):                           # same number of words: keep the positions, take the better spelling
             for w_, d in zip(W, D): w_[0] = d
         elif not s.p: t = g
