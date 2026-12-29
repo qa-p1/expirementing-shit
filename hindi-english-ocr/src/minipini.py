@@ -66,28 +66,28 @@ class Near:
         return [x for _, _, x in sorted(C)[:24]]
 
 
-SURE = .95; PULL = float(os.environ.get('PULL', 1.)); COST = 1.; CLEAR = .98
+SURE = .95; WIDE = 1.5; THIRD = float(os.environ.get('THIRD', 1.)); PULL = float(os.environ.get('PULL', 1.)); COST = 1.; CLEAR = .98
 class Reader:
-    def __init__(s, onnx, words=None, threads=2, partner=None):
-        s.p = sess(partner, threads) if partner else None; s.s = sess(onnx, threads); base = re.sub(r'(_int8|_fp16)?\.onnx$', '', onnx)
+    def __init__(s, onnx, words=None, threads=2, partner=None, third=None):
+        s.w3 = sess(third, threads) if third else None; s.p = sess(partner, threads) if partner else None; s.s = sess(onnx, threads); base = re.sub(r'(_int8|_fp16)?\.onnx$', '', onnx)
         s.c = [''] + list(open(base + '.chars.txt', encoding='utf8').read().rstrip('\n')); s.lex = Lex(words, .2) if words else None; s.i = {c: i for i, c in enumerate(s.c)}; s.near = Near(s.lex.d) if s.lex else None
 
     def decode(s, P):
         k = P.argmax(1); T = [i for i, a in enumerate(k) if a and (i == 0 or a != k[i - 1])]; g = ''.join(s.c[k[i]] for i in T); q = [float(P[i, k[i]]) for i in T]
         return g, s.lex(P, s.c) if s.lex and q and min(q) < .97 else g, T, q
 
-    def mend(s, D, conf, Z):
+    def mend(s, D, conf, Z, F):
         """a word that no list knows and that was not read clearly: the nearest known words are proposed, and the readers' own odds decide"""
         L = None
         for i, w in enumerate(D):
             c = w.strip(MARKS)
             if conf[i] > CLEAR or len(c) < 4 or not (re.fullmatch(r"[A-Za-z']+|[\u0900-\u0963\u0970-\u097f]+", c) or odd(c)) or s.lex.word(w) >= s.lex.oov: continue
-            if L is None: L = [np.log(np.maximum(z, 1e-6)) for z in Z]; k = .25 if re.search('[\u0900-\u097f]', ' '.join(D)) else .7; fit = lambda T: sum(f * likely(l, [s.i[a] for a in ' '.join(T)]) for f, l in zip((1, k), L)); base = fit(D)
+            if L is None: L = [np.log(np.maximum(z, 1e-6)) for z in Z]; fit = lambda T: sum(f * likely(l, [s.i[a] for a in ' '.join(T)]) for f, l in zip(F, L)); base = fit(D)
             best = (0, w, base)
             for x in s.near(c.lower(), 1 if len(c) < 6 else 2):
                 y = w.replace(c, x.upper() if 2 * sum(a.isupper() for a in c) > len(c) else x[0].upper() + x[1:] if c[0].isupper() else x, 1)
                 if any(a not in s.i for a in y): continue
-                v = fit(D[:i] + [y] + D[i + 1:]); g = v - base + PULL * (1 + (k if len(L) > 1 else 0)) * (s.lex.d[x] - s.lex.word(w)) - COST
+                v = fit(D[:i] + [y] + D[i + 1:]); g = v - base + PULL * sum(F) * (s.lex.d[x] - s.lex.word(w)) - COST
                 if g > best[0]: best = (g, y, v)
             if best[1] != w: D = D[:i] + [best[1]] + D[i + 1:]; base = best[2]
         return ' '.join(D)
@@ -99,7 +99,7 @@ class Reader:
         w = max(8, min(2400, round(im.shape[1] * 48 / im.shape[0])))
         im = cv2.resize(im, (w, 48), interpolation=cv2.INTER_AREA if im.shape[0] > 48 else cv2.INTER_CUBIC)
         im = cv2.copyMakeBorder(ink(im), 0, 0, 0, (-w) % 8 + 8, cv2.BORDER_CONSTANT, value=127)
-        x = {'x': ((im.astype(np.float32) / 255 - .5) / .5)[None, None]}; n = w // 4 + 1; quick = False
+        feed = lambda m: {'x': ((m.astype(np.float32) / 255 - .5) / .5)[None, None]}; x = feed(im); n = w // 4 + 1; quick = False
         if s.p:                                        # the small reader goes first: what it is sure about is not read again
             Q = s.p.run(None, x)[0][0][:n].astype(np.float64) if Q is None else Q; g2, t2, T2, q2 = s.decode(Q); quick = small or bool(q2) and min(q2) >= SURE and (not s.lex or all(s.lex.word(z) >= s.lex.oov for z in t2.split())); s.q = Q; s.n = getattr(s, 'n', 0) + quick
         P = Q if quick else s.s.run(None, x)[0][0][:n].astype(np.float64); g, t, T, q = (g2, t2, T2, q2) if quick else s.decode(P)
@@ -107,11 +107,14 @@ class Reader:
         W = []
         for m in re.finditer(r'\S+', g):
             i, j = m.start(), m.end() - 1; W.append([m.group(), max(0, T[i] - 1.5) / len(P), min(len(P), T[j] + 2.5) / len(P), min(q[i:j + 1])])
-        if s.p and not quick:                          # where the two readers differ, both judge every proposal
-            if g2.strip() and t2 != t:
-                k = .25 if re.search('[\u0900-\u097f]', g) else .7; L = [np.log(np.maximum(z, 1e-6)) for z in (P, Q)]
-                t = max(dict.fromkeys([t, t2, g, g2]), key=lambda c: likely(L[0], [s.i[a] for a in c]) + k * likely(L[1], [s.i[a] for a in c]) + (1 + k) * .2 * sum(s.lex.word(z) for z in c.split() if s.lex))
-        if s.near and PULL and len(t.split()) == len(W): t = s.mend(t.split(), [w[3] for w in W], [P] if quick or not s.p else [P, Q])
+        Z = [P]; F = [1.]; C = [t, g]
+        if s.w3 and not quick:                         # the second big reader sees the line stretched
+            v = int(w * WIDE); m = cv2.copyMakeBorder(cv2.resize(im[:, :w], (v, 48), interpolation=cv2.INTER_LINEAR), 0, 0, 0, (-v) % 8 + 8, cv2.BORDER_CONSTANT, value=127); Z.append(s.w3.run(None, feed(m))[0][0][:v // 4 + 1].astype(np.float64)); F.append(THIRD); g3, t3, _, _ = s.decode(Z[-1]); C += [t3, g3]
+        if s.p and not quick: Z.append(Q); F.append(.25 if re.search('[\u0900-\u097f]', g) else .7); C += [t2, g2]
+        C = [c for c in dict.fromkeys(C) if c.strip()]
+        if len(Z) > 1 and any(c != t for c in C[1:]):  # where the readers differ, all of them judge every proposal
+            L = [np.log(np.maximum(z, 1e-6)) for z in Z]; t = max(C, key=lambda c: sum(f * likely(l, [s.i[a] for a in c]) for f, l in zip(F, L)) + sum(F) * .2 * sum(s.lex.word(z) for z in c.split() if s.lex))
+        if s.near and PULL and len(t.split()) == len(W): t = s.mend(t.split(), [w[3] for w in W], Z, F)
         D = t.split(); E = t2.split() if s.p and not quick else None; s.doubt = {i for i in range(len(W)) if len(D) == len(W) and len(D[i]) > 1 and (W[i][3] < .6 or W[i][3] < .8 and (s.lex and s.lex.word(D[i]) < s.lex.oov or E is not None and (len(E) != len(D) or E[i] != D[i])))}
         if len(D) == len(W):                           # same number of words: keep the positions, take the better spelling
             for w_, d in zip(W, D): w_[0] = d
@@ -391,6 +394,7 @@ UNIT = re.compile(r'(?<![A-Za-z0-9])([SOoIl0-9]{1,4})(?=\s?(?:kg|g|gm|ml|mm|cm|L
 def tidy(t):
     """Skg -> 5kg, S00g -> 500g"""
     t = re.sub(r'\s*[।|]\s*(?=(?:किलो|ग्राम|लीटर|मीटर|इंच|दर्जन|kg|gm|ml|cm|mm)(?![A-Za-z]))', ' 1 ', t).strip()      # a lone stroke before a unit is a one
+    t = re.sub(r'(\d)\s?/\s?[.,](?=\s|$)', r'\1/-', t)                                                       # 500/. is a badly read 500/-
     return UNIT.sub(lambda m: m.group(1).translate(LET), t)
 
 
@@ -479,8 +483,8 @@ def fields(B, lines):
 
 # ---------------------------------------------------------------- the whole thing
 class MiniPini:
-    def __init__(s, reader, det='models/PP-OCRv6_tiny_det/inference.onnx', words='exp/words.bin', side=1280, threads=2, partner=None):
-        s.read = reader if callable(reader) else Reader(reader, words if words and os.path.exists(words) else None, threads, partner); s.det = Detector(det, side=side)
+    def __init__(s, reader, det='models/PP-OCRv6_tiny_det/inference.onnx', words='exp/words.bin', side=1280, threads=2, partner=None, third=None):
+        s.read = reader if callable(reader) else Reader(reader, words if words and os.path.exists(words) else None, threads, partner, third); s.det = Detector(det, side=side)
         if getattr(s.read, 'lex', None): KNOWN.update(s.read.lex.d)
 
     def upright(s, im):

@@ -5,7 +5,8 @@ ort.env.wasm.wasmPaths = { wasm: new URL('ort-wasm-simd-threaded.wasm', location
 
 const say = (type, data) => postMessage({ type, ...data });
 const store = {};
-const PARTNER = { max: 'fast', best: 'fast' }; // Fast reads everything first; what it is not sure about goes to the bigger reader, and where the two differ both judge every proposal
+const PARTNER = { max: 'fast', best: 'fast' }; // Fast reads everything first; what it is not sure about goes to the bigger reader, and where they differ all judge every proposal
+const BIG = { max: 'best' }, THIRD = { max: 'wide' }, file = m => BIG[m] || m, team = m => [file(m), PARTNER[m], THIRD[m]].filter(Boolean); // Max is Mini Pini, Fast and a second big reader that sees the line stretched 1.5 times
 let chars, words;
 
 async function bytes(url, label) {
@@ -25,12 +26,13 @@ async function bytes(url, label) {
   return out;
 }
 
-async function session(name) {
+async function session(name, keep = [name]) {
   if (!store[name]) {
-    if (name !== 'det') for (const k of Object.keys(store)) if (k !== 'det' && k !== PARTNER[name] && PARTNER[k] !== name) { await store[k].release?.(); delete store[k]; } // only the reader in use (and its partner) stays in memory: phones have little
+    if (name !== 'det') for (const k of Object.keys(store)) if (k !== 'det' && !keep.includes(k)) { await store[k].release?.(); delete store[k]; } // only the readers in use stay in memory: phones have little
     const b = await bytes(name + '.onnx', name === 'det' ? 'line finder' : 'reader ' + name);
+    if (name === THIRD.max && lend(name, b, keep)) { store[name] = away(name); return store[name]; } // the second big reader works on the other core
     store[name] = await ort.InferenceSession.create(b, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
-    if (name !== 'det') lend(name, b);
+    if (name !== 'det' && !(name === BIG.max && keep.includes(THIRD.max))) lend(name, b, keep);
   }
   return store[name];
 }
@@ -38,9 +40,9 @@ async function session(name) {
 /* A second worker reads every other piece on another processor core. It gets the reader's bytes from here, so nothing is downloaded twice.
    If it cannot start or fails, this worker reads everything itself. */
 const PHONE = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent || ''), lent = new Set(); // on a phone only the small reader is doubled: two big ones could need too much memory
-let mate = null; const asks = new Map(), HELPER = self.name === 'mate';
-function lend(name, b) {
-  if (HELPER || mate === false || (navigator.hardwareConcurrency || 1) < 4 || PHONE && name !== 'fast') return;
+let light = false, mate = null; let asked = 0; const asks = new Map(), HELPER = self.name === 'mate';
+function lend(name, b, keep) {
+  if (HELPER || light || mate === false || (navigator.hardwareConcurrency || 1) < 4 || PHONE && name !== 'fast' && name !== THIRD.max) return false;
   try {
     if (!mate) {
       mate = new Worker('worker.js', { name: 'mate' });
@@ -48,10 +50,19 @@ function lend(name, b) {
       mate.onerror = e => { e.preventDefault?.(); stop(); };
       mate.onmessage = e => { if (e.data.fail) return stop(); const f = asks.get(e.data.ask); asks.delete(e.data.ask); f && f(e.data.r); };
     }
-    mate.postMessage({ lend: name, b }, [b.buffer]); lent.add(name);
-  } catch { mate = false; }
+    mate.postMessage({ lend: name, b, keep }, [b.buffer]); lent.add(name); return true;
+  } catch { mate = false; return false; }
 }
-let asked = 0;
+const away = name => ({ // a reader that lives in the other worker; if that one fails, it is loaded here
+  release() {},
+  async run({ x }) {
+    let r = null; if (mate) { const k = ++asked; r = await new Promise(ok => { asks.set(k, ok); mate.postMessage({ ask: k, run: name, o: x.data, P: x.dims[3] }); }); }
+    if (r) return { p: { data: r.data, dims: r.dims } };
+    if (store[name] && store[name].away) store[name] = await ort.InferenceSession.create(await bytes(name + '.onnx', 'reader ' + name), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+    return store[name].run({ x });
+  },
+  away: true,
+});
 const ask = (s, model) => new Promise(ok => { const k = ++asked; asks.set(k, ok); mate.postMessage({ ask: k, s, model }); });
 
 async function lists() {
@@ -310,7 +321,7 @@ async function share(L, model, note) { // two workers take the next unread piece
       if (!far) await pause(); // lets the other worker's answers in
     }
   };
-  await Promise.all(mate && lent.has(model) && L.length > 3 ? [work(true), work(false)] : [work(false)]);
+  await Promise.all(mate && !THIRD[model] && team(model).every(m => lent.has(m)) && L.length > 3 ? [work(true), work(false)] : [work(false)]);
   return R;
 }
 let shelf = null; // the word list sorted by length, with a fingerprint of the letters in each word
@@ -321,8 +332,8 @@ function near(w, far) { // the words that are only a letter or two away
   for (let n = w.length - far; n <= w.length + far; n++) { const s = shelf.get(n + (hindi(w) ? 'h' : 'e')); if (s) for (let i = 0; i < s.W.length; i++) if (ones(s.M[i] ^ m) <= 2 * far) { const e = edits(w, s.W[i]); if (e <= far) C.push([e, -words.get(s.W[i]), s.W[i]]); } }
   return C.sort((a, b) => a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : 1)).slice(0, 24).map(c => c[2]);
 }
-function mend(D, conf, Z, T, C) { // a word that no list knows and that was not read clearly: the nearest known words are proposed, and the readers' own odds decide
-  let base = null; const k = /[\u0900-\u097f]/.test(D.join(' ')) ? .25 : .7, fit = E => Z.reduce((a, z, j) => a + (j ? k : 1) * likely(z, T, C, E.join(' ')), 0);
+function mend(D, conf, Z, C) { // a word that no list knows and that was not read clearly: the nearest known words are proposed, and the readers' own odds decide
+  let base = null; const F = Z.reduce((a, z) => a + z[2], 0), fit = E => Z.reduce((a, z) => a + z[2] * likely(z[0], z[1], C, E.join(' ')), 0);
   for (let i = 0; i < D.length; i++) {
     const w = D[i], c = w.replace(/^[।,.\-:;()"'!?/|*]+|[।,.\-:;()"'!?/|*]+$/g, '');
     if (conf[i] > .98 || c.length < 4 || !(/^(?:[A-Za-z']+|[\u0900-\u0963\u0970-\u097f]+)$/.test(c) || odd(c)) || prior(w) >= -15) continue;
@@ -330,26 +341,35 @@ function mend(D, conf, Z, T, C) { // a word that no list knows and that was not 
     let best = [0, w, base]; const up = 2 * [...c].filter(a => a >= 'A' && a <= 'Z').length > c.length, first = c[0] >= 'A' && c[0] <= 'Z';
     for (const x of near(c.toLowerCase(), c.length < 6 ? 1 : 2)) {
       const y = w.replace(c, () => up ? x.toUpperCase() : first ? x[0].toUpperCase() + x.slice(1) : x); if ([...y].some(a => !index.has(a))) continue;
-      const v = fit([...D.slice(0, i), y, ...D.slice(i + 1)]), g = v - base + (1 + (Z.length > 1 ? k : 0)) * (words.get(x) - prior(w)) - 1; if (g > best[0]) best = [g, y, v];
+      const v = fit([...D.slice(0, i), y, ...D.slice(i + 1)]), g = v - base + F * (words.get(x) - prior(w)) - 1; if (g > best[0]) best = [g, y, v];
     }
     if (best[1] !== w) { D = [...D.slice(0, i), best[1], ...D.slice(i + 1)]; base = best[2]; }
   }
   return D.join(' ');
 }
+function stretch(o, W, P) { // the same strip 1.5 times as wide, straight lines between the columns
+  const V = Math.floor(W * 1.5), Q = Math.ceil((V + 8) / 8) * 8, n = new Float32Array(48 * Q).fill((127 / 255 - .5) / .5);
+  for (let x = 0; x < V; x++) { const u = Math.max(0, Math.min(W - 1, (x + .5) * W / V - .5)), a = Math.floor(u), b = Math.min(W - 1, a + 1), f = u - a; for (let y = 0; y < 48; y++) n[y * Q + x] = o[y * P + a] * (1 - f) + o[y * P + b] * f; }
+  return { o: n, W: V, P: Q };
+}
 async function readStrip(s, model) {
-  const { o, W, P } = s, run = async m => (await (await session(m)).run({ x: new ort.Tensor('float32', o, [1, 1, 48, P]) })).p;
+  const { o, W, P } = s, run = async (m, o, P) => (await (await session(m, team(model))).run({ x: new ort.Tensor('float32', o, [1, 1, 48, P]) })).p;
   let e = null, q = null, d, p, T, C;
   if (PARTNER[model]) { // the small reader goes first: what it is sure about is not read again
-    C = chars.length; T = Math.min(P >> 2, (W >> 2) + 1); q = s.q || (await run(PARTNER[model])).data; e = decode(q, T, C);
+    C = chars.length; T = Math.min(P >> 2, (W >> 2) + 1); q = s.q || (await run(PARTNER[model], o, P)).data; e = decode(q, T, C);
   }
   const quick = e && e.g.trim() && Math.min(...e.wl) >= SURE && e.text.split(' ').every(w => prior(w) >= -15); // sure, and every word is a known one
-  if (quick) { d = e; p = q; } else { const z = await run(model); C = z.dims[2]; T = Math.min(z.dims[1], (W >> 2) + 1); p = z.data; d = decode(p, T, C); }
+  const w = THIRD[model] && !quick ? stretch(o, W, P) : null, far = w && run(THIRD[model], w.o, w.P); // runs beside the next one
+  if (quick) { d = e; p = q; } else { const z = await run(file(model), o, P); C = z.dims[2]; T = Math.min(z.dims[1], (W >> 2) + 1); p = z.data; d = decode(p, T, C); }
   let text = d.text; if (!d.g.trim()) return { q: PARTNER[model] ? null : p, text: '', conf: 0, unsure: [] };
-  if (e && !quick && e.g.trim() && e.text !== d.text) { // where the two differ, both judge every proposal
-    const w = /[\u0900-\u097f]/.test(d.g) ? .25 : .7; let best = -Infinity;
-    for (const c of new Set([d.text, e.text, d.g, e.g])) { const v = likely(p, T, C, c) + w * likely(q, T, C, c) + (1 + w) * .2 * c.split(/\s+/).filter(Boolean).reduce((z, k) => z + prior(k), 0); if (v > best) { best = v; text = c; } }
+  const Z = [[p, T, 1]], tips = [d.text, d.g];
+  if (w) { const z = await far, t3 = Math.min(z.dims[1], (w.W >> 2) + 1), f = decode(z.data, t3, C); Z.push([z.data, t3, 1]); tips.push(f.text, f.g); }
+  if (e && !quick) { Z.push([q, Math.min(P >> 2, (W >> 2) + 1), /[\u0900-\u097f]/.test(d.g) ? .25 : .7]); tips.push(e.text, e.g); }
+  const S = [...new Set(tips)].filter(c => c.trim()), F = Z.reduce((a, z) => a + z[2], 0);
+  if (Z.length > 1 && S.some(c => c !== d.text)) { // where the readers differ, all of them judge every proposal
+    let best = -Infinity; for (const c of S) { const v = Z.reduce((a, z) => a + z[2] * likely(z[0], z[1], C, c), 0) + F * .2 * c.split(/\s+/).filter(Boolean).reduce((a, k) => a + prior(k), 0); if (v > best) { best = v; text = c; } }
   }
-  const parts0 = text.split(/\s+/).filter(Boolean); if (parts0.length === d.wl.length) text = mend(parts0, d.wl, quick || !e ? [p] : [p, q], T, C);
+  const parts0 = text.split(/\s+/).filter(Boolean); if (parts0.length === d.wl.length) text = mend(parts0, d.wl, Z, C);
   const U = text.split(' '), E = e && !quick ? e.text.split(' ') : null; // a word is doubtful when its letters are, or when the two readers differ or no word list knows it and it was not read clearly
   const doubt = (w, i) => w.length > 1 && (d.wl[i] < .6 || d.wl[i] < .8 && (prior(w) < -15 || E !== null && (E.length !== U.length || E[i] !== w)));
   return { q: PARTNER[model] ? null : p, text: fixdate(text.replace(/\s+/g, ' ').trim()), conf: d.conf, unsure: U.length === d.wl.length ? U.filter(doubt) : [] };
@@ -394,7 +414,7 @@ function tables(R) {
 }
 
 const LET = { S: '5', s: '5', O: '0', o: '0', I: '1', l: '1', '|': '1', '।': '1', A: '4', B: '8', Z: '2' }, digits = v => v.replace(/[SsOoIl|।ABZ]/g, c => LET[c]);
-const tidy = t => t.replace(/\s*[।|]\s*(?=(?:किलो|ग्राम|लीटर|मीटर|इंच|दर्जन|kg|gm|ml|cm|mm)(?![A-Za-z]))/g, ' 1 ').replace(/(^|[^A-Za-z0-9])([SOoIl0-9]{1,4})(?=\s?(?:kg|g|gm|ml|mm|cm|L|W|किलो|ग्राम|लीटर|मीटर|इंच)(?![A-Za-z]))/g, (m, a, b) => a + digits(b));
+const tidy = t => t.replace(/(\d)\s?\/\s?[.,](?=\s|$)/g, '$1/-').replace(/\s*[।|]\s*(?=(?:किलो|ग्राम|लीटर|मीटर|इंच|दर्जन|kg|gm|ml|cm|mm)(?![A-Za-z]))/g, ' 1 ').replace(/(^|[^A-Za-z0-9])([SOoIl0-9]{1,4})(?=\s?(?:kg|g|gm|ml|mm|cm|L|W|किलो|ग्राम|लीटर|मीटर|इंच)(?![A-Za-z]))/g, (m, a, b) => a + digits(b));
 
 function numbers(T) { // in number columns, look-alike letters become digits and lost decimal points come back
   for (let c = 0; c < T[0].length; c++) {
@@ -822,16 +842,17 @@ async function scan(im, model) {
 
 let line = Promise.resolve();
 if (HELPER) onmessage = e => { line = line.then(async () => { // one job after the other
-  const { lend: name, b, ask: k, s, model } = e.data;
+  const { lend: name, b, ask: k, s, model, run, o, P } = e.data;
   try {
-    if (name) { await lists(); for (const q of Object.keys(store)) if (q !== PARTNER[name] && PARTNER[q] !== name) { await store[q].release?.(); delete store[q]; } store[name] = await ort.InferenceSession.create(b, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }); }
+    if (name) { await lists(); for (const q of Object.keys(store)) if (!e.data.keep.includes(q)) { await store[q].release?.(); delete store[q]; } store[name] = await ort.InferenceSession.create(b, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }); }
+    else if (run) { const z = (await store[run].run({ x: new ort.Tensor('float32', o, [1, 1, 48, P]) })).p; postMessage({ ask: k, r: { data: z.data, dims: [...z.dims] } }); }
     else postMessage({ ask: k, r: await readStrip(s, model) });
   } catch { postMessage({ fail: true }); }
 }); };
 else onmessage = async e => {
-  const { id, w, h, buf, model } = e.data;
+  const { id, w, h, buf, model } = e.data; if (e.data.light) light = true; // little memory: one worker only
   try {
-    await lists(); await session('det'); await session(model); if (PARTNER[model]) await session(PARTNER[model]);
+    await lists(); await session('det'); for (const m of team(model)) await session(m, team(model));
     say('ready', {});
     say('done', { id, result: await scan({ w, h, d: new Uint8ClampedArray(buf) }, model) });
   } catch (x) { say('error', { id, message: String(x && x.message || x) }); }

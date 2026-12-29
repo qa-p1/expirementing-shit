@@ -64,9 +64,9 @@ class Data(torch.utils.data.IterableDataset):
             for kk in set(q.k): by.setdefault(kk,[]).append((j,np.where(k==kk)[0]))
         ks=[k for k in by if s.mix.get(k,1)>0]; wt=[s.mix.get(k,1.) for k in ks]; fl={k:([j for j,_ in by[k]],[len(i) for _,i in by[k]],{j:i for j,i in by[k]}) for k in ks}; buf={}
         while not (isinstance(s.f,str) and time.time()-T>240):
-            k=r.choices(ks,wt)[0]; J,N,I=fl[k]; j=r.choices(J,N)[0]; i=int(I[j][r.randrange(len(I[j]))]); im=R[j].img(i); t=R[j].t[i]; im,t=join(r,R[j],i,im,t) if (k in('wild_hi','wild_v','hand_hi','ht_hand') or k in('hand_en','word_in','word_ssl','word_hi','num_ssl') and ' ' not in t) and r.random()<({'wild_hi':.35,'wild_v':.35,'hand_hi':.35,'num_ssl':.15}.get(k,.5)) else recombine(r,R[j],i,im,t) if CUT.get(id(R[j])) and r.random()<.45 else (im,t); im=augh(r,im) if k in HANDS and im.shape[1]>=32 and r.random()<.75 else im; im=aug(r,im); w=im.shape[1]
+            k=r.choices(ks,wt)[0]; J,N,I=fl[k]; j=r.choices(J,N)[0]; i=int(I[j][r.randrange(len(I[j]))]); im=R[j].img(i); t=R[j].t[i]; im,t=join(r,R[j],i,im,t) if (k in('wild_hi','wild_v','hand_hi','ht_hand') or k in('hand_en','word_in','word_ssl','word_hi','num_ssl') and ' ' not in t) and r.random()<({'wild_hi':.35,'wild_v':.35,'hand_hi':.35,'num_ssl':.15}.get(k,.5)) else recombine(r,R[j],i,im,t) if CUT.get(id(R[j])) and r.random()<.45 else (im,t); im=augh(r,im) if k in HANDS and im.shape[1]>=32 and r.random()<.75 else im; im=wide(aug(r,im)); w=im.shape[1]
             if w//4<len(t)+sum(a==b for a,b in zip(t,t[1:]))+1: im=cv2.resize(im,(int((len(t)*1.25+4)*4),48)); w=im.shape[1]
-            if w>1600: continue
+            if w>1600*WIDE: continue
             b=(w+63)//64*64 if w<=512 else (w+127)//128*128; L=buf.setdefault(b,[]); L.append((im,t))
             if len(L)>=max(8,s.px//(48*b)):
                 x=np.full((len(L),48,b),127,np.uint8)
@@ -140,6 +140,10 @@ def augh(r,im):
         im=im.copy()
         for _ in range(r.randint(1,max(1,min(6,w//80)))): a,b=r.randint(4,14),r.randint(6,22); x,y=r.randint(28,w-28-a),r.randint(0,h-b); im[y:y+b,x:x+a]=bg
     return im
+WIDE=float(os.environ.get('WIDE',1))
+def wide(im):
+    """a reader may be trained on stretched lines: more columns for squeezed writing"""
+    return im if WIDE==1 else cv2.resize(im,(max(8,int(im.shape[1]*WIDE)),im.shape[0]),interpolation=cv2.INTER_LINEAR)
 def faint(r,im):
     """a hard pencil or a pale pen, darkened again the way the app does it"""
     z=np.float32(im); a,b=np.percentile(z,(1,70)); c=b-a
@@ -169,7 +173,7 @@ def evaluate(net,root,cs,dev,sets,cap=1000):
     from common import score; import pyarrow.parquet as pq; net.eval(); R={}
     for n in sets:
         t=pq.read_table(f'{root}/data/test/{n}.parquet').to_pydict(); I=[]; 
-        for b in t['png'][:cap]: I.append(fit(pad(cv2.imdecode(np.frombuffer(b,np.uint8),0))))
+        for b in t['png'][:cap]: I.append(wide(fit(pad(cv2.imdecode(np.frombuffer(b,np.uint8),0)))))
         o=sorted(range(len(I)),key=lambda i:I[i].shape[1]); out=['']*len(I)
         gr=[]
         for i in o:

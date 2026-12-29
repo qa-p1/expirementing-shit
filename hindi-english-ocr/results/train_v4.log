@@ -300,3 +300,59 @@ EVAL_SMALLER 32000 {"hand_hi_wild": [7.2, 73.6], "hx_bill": [2.02, 85.7], "hx_wo
 34800 loss 0.085 kd 0.079 1155 img/s 74.8min lr 8.6e-05
 34900 loss 0.079 kd 0.074 1029 img/s 75.5min lr 8.3e-05
 35000 loss 0.085 kd 0.079 1052 img/s 76.3min lr 8.1e-05
+35100 loss 0.085 kd 0.077 1195 img/s 77.1min lr 7.8e-05
+35200 loss 0.072 kd 0.067 1252 img/s 77.8min lr 7.6e-05
+35300 loss 0.077 kd 0.071 1110 img/s 78.5min lr 7.3e-05
+35400 loss 0.077 kd 0.071 1029 img/s 79.3min lr 7.1e-05
+35500 loss 0.063 kd 0.058 1124 img/s 80.0min lr 6.8e-05
+35600 loss 0.071 kd 0.066 1188 img/s 80.8min lr 6.6e-05
+35700 loss 0.064 kd 0.059 1186 img/s 81.5min lr 6.3e-05
+35800 loss 0.065 kd 0.060 1005 img/s 82.3min lr 6.1e-05
+35900 loss 0.069 kd 0.064 1135 img/s 83.0min lr 5.9e-05
+36000 loss 0.071 kd 0.066 1120 img/s 83.8min lr 5.6e-05
+EVAL 36000 {"hand_hi_wild": [7.4, 73.6], "hx_bill": [1.89, 86.9], "hx_word_hi": [1.59, 94.1], "hand_en_wild": [7.14, 39.0], "hx_word": [1.16, 96.1], "hand_hi_clean": [3.9, 82.4], "hx_messy": [5.47, 57.8], "hx_page_hi": [3.82, 58.9], "print_hi_word": [0.47, 98.5], "print_wild": [0.0, 100.0], "hx_page_en": [2.65, 61.1], "hx_dates": [7.93, 73.8], "hx_tight": [3.94, 77.2], "hx_real": [4.5, 53.1], "hx_ssl": [0.63, 96.9], "hx_caps": [2.33, 84.2], "hx_cells": [1.13, 87.6], "hx_number": [1.16, 95.3]}
+EVAL_SMALLER 36000 {"hand_hi_wild": [7.6, 74.2], "hx_bill": [1.92, 86.9], "hx_word_hi": [1.61, 94.1], "hand_en_wild": [7.18, 38.9], "hx_word": [1.23, 95.9], "hand_hi_clean": [3.8, 82.8], "hx_messy": [5.36, 58.0], "hx_page_hi": [3.87, 58.3], "print_hi_word": [0.47, 98.5], "print_wild": [0.0, 100.0], "hx_page_en": [2.68, 60.6], "hx_dates": [7.96, 73.8], "hx_tight": [4.1, 77.2], "hx_real": [4.42, 53.1], "hx_ssl": [0.72, 96.5], "hx_caps": [2.33, 84.2], "hx_cells": [1.14, 87.6], "hx_number": [1.09, 95.6]}
+36100 loss 0.084 kd 0.078 940 img/s 85.0min lr 5.3e-05
+36200 loss 0.070 kd 0.065 1312 img/s 85.7min lr 5.1e-05
+36300 loss 0.075 kd 0.069 1006 img/s 86.5min lr 4.8e-05
+36400 loss 0.074 kd 0.068 1123 img/s 87.2min lr 4.6e-05
+36500 loss 0.068 kd 0.062 1175 img/s 88.0min lr 4.4e-05
+36600 loss 0.067 kd 0.061 984 img/s 88.7min lr 4.2e-05
+36700 loss 0.063 kd 0.058 1243 img/s 89.5min lr 4.0e-05
+36800 loss 0.084 kd 0.079 1066 img/s 90.2min lr 3.9e-05
+36900 loss 0.082 kd 0.075 1140 img/s 90.9min lr 3.7e-05
+37000 loss 0.084 kd 0.078 1084 img/s 91.7min lr 3.5e-05
+37100 loss 0.079 kd 0.074 942 img/s 92.4min lr 3.3e-05
+37200 loss 0.074 kd 0.068 1250 img/s 93.2min lr 3.1e-05
+37300 loss 0.080 kd 0.073 1258 img/s 93.9min lr 3.0e-05
+37400 loss 0.067 kd 0.062 1166 img/s 94.7min lr 2.8e-05
+37500 loss 0.070 kd 0.064 947 img/s 95.4min lr 2.7e-05
+37600 loss 0.076 kd 0.070 1130 img/s 96.2min lr 2.5e-05
+37700 loss 0.071 kd 0.065 1202 img/s 96.9min lr 2.4e-05
+37800 loss 0.066 kd 0.061 1235 img/s 97.7min lr 2.2e-05
+37900 loss 0.065 kd 0.060 971 img/s 98.4min lr 2.1e-05
+38000 loss 0.076 kd 0.070 1157 img/s 99.2min lr 2.0e-05
+38100 loss 0.054 kd 0.049 1143 img/s 99.9min lr 1.8e-05
+38200 loss 0.090 kd 0.084 923 img/s 100.7min lr 1.7e-05
+38300 loss 0.059 kd 0.054 1267 img/s 101.4min lr 1.6e-05
+38400 loss 0.079 kd 0.074 1139 img/s 102.2min lr 1.5e-05
+38500 loss 0.070 kd 0.064 1188 img/s 102.9min lr 1.4e-05
+38600 loss 0.079 kd 0.072 1009 img/s 103.7min lr 1.3e-05
+38700 loss 0.076 kd 0.069 1029 img/s 104.4min lr 1.2e-05
+38800 loss 0.061 kd 0.056 1241 img/s 105.2min lr 1.1e-05
+38900 loss 0.061 kd 0.055 1199 img/s 105.9min lr 1.1e-05
+39000 loss 0.073 kd 0.067 1083 img/s 106.6min lr 9.8e-06
+39100 loss 0.075 kd 0.069 1069 img/s 107.4min lr 9.2e-06
+39200 loss 0.068 kd 0.061 1134 img/s 108.2min lr 8.6e-06
+39300 loss 0.073 kd 0.068 1056 img/s 108.9min lr 8.0e-06
+39400 loss 0.073 kd 0.067 1278 img/s 109.7min lr 7.6e-06
+39500 loss 0.064 kd 0.059 1036 img/s 110.4min lr 7.2e-06
+39600 loss 0.077 kd 0.070 1120 img/s 111.1min lr 6.8e-06
+39700 loss 0.052 kd 0.048 1049 img/s 111.9min lr 6.5e-06
+39800 loss 0.074 kd 0.067 1045 img/s 112.6min lr 6.3e-06
+39900 loss 0.058 kd 0.054 1178 img/s 113.4min lr 6.1e-06
+40000 loss 0.078 kd 0.072 1246 img/s 114.1min lr 6.0e-06
+EVAL 40000 {"hand_hi_wild": [7.8, 72.3], "hx_bill": [1.87, 87.2], "hx_word_hi": [1.57, 94.3], "hand_en_wild": [7.16, 38.4], "hx_word": [1.23, 95.9], "hand_hi_clean": [3.83, 82.5], "hx_messy": [5.47, 57.6], "hx_page_hi": [3.88, 57.9], "print_hi_word": [0.6, 98.0], "print_wild": [0.0, 100.0], "hx_page_en": [2.75, 60.4], "hx_dates": [8.52, 72.7], "hx_tight": [3.94, 77.6], "hx_real": [4.85, 53.1], "hx_ssl": [0.67, 96.9], "hx_caps": [2.26, 84.2], "hx_cells": [1.14, 87.4], "hx_number": [1.13, 95.4]}
+EVAL_SMALLER 40000 {"hand_hi_wild": [7.9, 72.3], "hx_bill": [1.87, 87.2], "hx_word_hi": [1.57, 94.2], "hand_en_wild": [7.26, 37.9], "hx_word": [1.19, 96.0], "hand_hi_clean": [3.96, 82.2], "hx_messy": [5.51, 57.2], "hx_page_hi": [3.87, 58.1], "print_hi_word": [0.55, 98.2], "print_wild": [0.0, 100.0], "hx_page_en": [2.72, 60.6], "hx_dates": [8.43, 72.7], "hx_tight": [4.07, 77.0], "hx_real": [4.93, 50.6], "hx_ssl": [0.72, 96.6], "hx_caps": [2.23, 84.7], "hx_cells": [1.14, 87.7], "hx_number": [1.13, 95.4]}
+EVAL 40056 {"hand_hi_wild": [7.8, 72.3], "hx_bill": [1.87, 87.2], "hx_word_hi": [1.57, 94.3], "hand_en_wild": [7.16, 38.5], "hx_word": [1.23, 95.9], "hand_hi_clean": [3.85, 82.5], "hx_messy": [5.46, 57.8], "hx_page_hi": [3.88, 57.9], "print_hi_word": [0.6, 98.0], "print_wild": [0.0, 100.0], "hx_page_en": [2.75, 60.4], "hx_dates": [8.52, 72.7], "hx_tight": [3.94, 77.6], "hx_real": [4.85, 53.1], "hx_ssl": [0.65, 97.0], "hx_caps": [2.23, 84.2], "hx_cells": [1.15, 87.4], "hx_number": [1.13, 95.4]}
+EVAL_SMALLER 40056 {"hand_hi_wild": [7.9, 72.3], "hx_bill": [1.87, 87.2], "hx_word_hi": [1.57, 94.2], "hand_en_wild": [7.26, 37.9], "hx_word": [1.19, 96.0], "hand_hi_clean": [3.96, 82.3], "hx_messy": [5.5, 57.4], "hx_page_hi": [3.87, 58.1], "print_hi_word": [0.58, 98.1], "print_wild": [0.0, 100.0], "hx_page_en": [2.72, 60.6], "hx_dates": [8.46, 72.7], "hx_tight": [4.07, 77.0], "hx_real": [5.02, 49.4], "hx_ssl": [0.72, 96.6], "hx_caps": [2.26, 84.7], "hx_cells": [1.15, 87.6], "hx_number": [1.13, 95.4]}

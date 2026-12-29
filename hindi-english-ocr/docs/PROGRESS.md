@@ -371,3 +371,7 @@ Fast alone may now finish a line only when it is sure *and* every word is a know
 A digit in the middle of a word ("sch6me", some people write e like a 6) no longer counts as a normal word, so the nearest real word is proposed. A dictionary of 125,000 instead of 100,000 words changed nothing. Whole photos (`src/whole.py`, 40 photos): first release 84.0% of the words right, now 85.9%; what it writes 79.7 to 83.7% right.
 
 **Memory**: Max with two big readers needs 1,035 MB, too much for some phones. On phones only the small reader is doubled: Fast 500, Mini Pini 620, Max 700 MB (the app before tonight: 355 to 430 MB with one reader and no partner). Photos turned by 90, 180 or 270 degrees give nearly the same text as upright ones (12 photos).
+
+### End of the main run, and a second big reader
+Version 2's main run ended at step 40,056. From step 28,000 on the scores only wobbled, so more of the same would have been wasted. The average of three moments (steps 20,000, 28,000, 40,056; `src/soup.py`) makes about 2% fewer mistakes than any single one and becomes the new Mini Pini.
+Max's extra depth never made it better than Mini Pini. Replacement: a second big reader trained on lines stretched 1.5 times (`WIDE=1.5`), which sees more columns of squeezed writing. Max is then Mini Pini + Fast + the stretched reader, and all three judge every proposal. In the browser each big reader works on its own core; if the page ever dies while reading, the next visit uses one worker only.

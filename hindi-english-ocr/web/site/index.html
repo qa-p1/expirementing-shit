@@ -125,6 +125,10 @@ $('saveC').onclick = () => save('mini-pini-table.csv', csv()); $('saveT').onclic
 window.claude?.use?.('downloads').then(d => { if (d) { dl = d; $('saveC').hidden = $('saveT').hidden = false; } }).catch(() => {});
 
 function wait(t, p) { $('wait').classList.toggle('on', t != null); if (t != null) { $('say').textContent = t; $('fill').style.width = Math.round(100 * p) + '%'; } }
+// if the page died while reading (too little memory), the next visit reads with one worker
+const memo = k => { try { return localStorage.getItem(k); } catch { return null; } }, note = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
+if (memo('mp-busy')) { note('mp-light', '1'); note('mp-busy'); }
+const light = memo('mp-light') === '1';
 const model = () => document.querySelector('input[name=m]:checked').value;
 function failed(t) { lock(false); shown = null; wait(null); $('out').textContent = ''; $('sum').textContent = ''; $('info').textContent = ''; $('out').append(el('p', '', 'Could not read this picture. ' + t)); }
 function lock(on) { busy = on; for (const k in NAME) $('m-' + k).disabled = on; }
@@ -138,15 +142,15 @@ function start_worker() {
     if (m.type === 'progress') { got[m.label] = m.bytes; const n = Object.values(got).reduce((a, b) => a + b, 0) / 1e6; wait(`Downloading ${NAME[model()]}, ${n.toFixed(1)} MB so far`, Math.min(.5, n / SIZE[model()] / 2)); }
     else if (m.type === 'ready') wait('Finding the lines of text', .52);
     else if (m.type === 'reading') wait(`${NAME[model()]} is reading piece ${m.done} of ${m.all}`, .55 + .45 * m.done / m.all);
-    else if (m.type === 'done') { const k = model(); lock(false); wait(null); m.result.reader = k; done[k] = { r: m.result }; show(k); }
-    else if (m.type === 'error') failed('The reader stopped: ' + m.message);
+    else if (m.type === 'done') { note('mp-busy'); const k = model(); lock(false); wait(null); m.result.reader = k; done[k] = { r: m.result }; show(k); }
+    else if (m.type === 'error') { note('mp-busy'); failed('The reader stopped: ' + m.message); }
   };
 }
 function read() {
   const M = model(); if (busy || !photo) return;
   if (done[M]) return show(M);
   keep(); lock(true); got = {}; wait('Getting ready', .02); if (!W) start_worker();
-  const d = photo.d.slice(0); W.postMessage({ id: ++id, w: photo.w, h: photo.h, buf: d, model: M }, [d]);
+  const d = photo.d.slice(0); W.postMessage({ id: ++id, w: photo.w, h: photo.h, buf: d, model: M, light }, [d]); note('mp-busy', M);
 }
 async function scan(blob) {
   if (busy || !blob) return;

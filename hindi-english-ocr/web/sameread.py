@@ -1,10 +1,12 @@
-"""the phone's text decisions must equal the desktop's when both get the same odds. usage: sameread.py BIG SMALL N SET,.."""
+"""the phone's text decisions must equal the desktop's when both get the same odds. usage: sameread.py BIG SMALL N SET,.. [WIDE]"""
 import sys,json,random,subprocess;sys.path.insert(0,'src');import cv2,numpy as np,pyarrow.parquet as pq;import minipini as o
-R=o.Reader(sys.argv[1],'exp/words.bin',4,partner=sys.argv[2]);log=[]
+R=o.Reader(sys.argv[1],'exp/words.bin',4,partner=sys.argv[2],third=sys.argv[5] if len(sys.argv)>5 else None);log=[]
 class Tap:
     def __init__(s,x,n):s.x,s.n=x,n
     def run(s,a,b):r=s.x.run(a,b);log.append((s.n,r[0][0].astype(np.float32)));return r
-R.s,R.p=Tap(R.s,'big'),Tap(R.p,'small');f=open('/tmp/claude-0/sameread.bin','wb');J=[];pos=0
+R.s,R.p=Tap(R.s,'big'),Tap(R.p,'small')
+if R.w3:R.w3=Tap(R.w3,'third')
+f=open('/tmp/claude-0/sameread.bin','wb');J=[];pos=0
 for s in sys.argv[4].split(','):
     T=pq.read_table(f'data/test/{s}.parquet')['png'].to_pylist()
     for b in random.Random(6).sample(T,min(int(sys.argv[3]),len(T))):

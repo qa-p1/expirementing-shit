@@ -1,7 +1,7 @@
 """the exams through the app's own reader. usage: [PARTNER=] pipe.py BIG N SET,.."""
 import sys,os;sys.path.insert(0,'src');import cv2,numpy as np,pyarrow.parquet as pq,random;import minipini;from minipini import Reader;from common import score;import multiprocessing as mp
 if os.environ.get('NOINK'):minipini.ink=lambda m:m;minipini.fixdate=lambda t:t
-def run(a): R=Reader(sys.argv[1],os.environ.get('WORDS','exp/words.bin'),1,partner=os.environ.get('PARTNER') or None);o=[R(cv2.imdecode(np.frombuffer(b,np.uint8),0))[0] for b in a];return o+[getattr(R,'n',0)]
+def run(a): R=Reader(sys.argv[1],os.environ.get('WORDS','exp/words.bin'),1,partner=os.environ.get('PARTNER') or None,third=os.environ.get('THIRDX') or None);o=[R(cv2.imdecode(np.frombuffer(b,np.uint8),0))[0] for b in a];return o+[getattr(R,'n',0)]
 if __name__=='__main__':
     with mp.get_context('fork').Pool(4) as p:
         for s in sys.argv[3].split(','):
