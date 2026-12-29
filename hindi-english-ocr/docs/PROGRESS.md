@@ -434,3 +434,5 @@ Two rounds: a strong reader labels everything, a stronger one corrects all unsur
 | Check lines with answers typed by people | 700 | GNHK, ICDAR 2024 |
 
 `src/handprint.py` and `src/handprint2.py` tell handwriting from print (91% of the handwriting kept, 15% of the print let through, 95 lines marked by eye). Lines in other languages and pictures that stand in an exam are left out (`src/duetpack.py`).
+
+Added while the labelling ran: 121 batches (12,147 lines), mainly what the first pack lacked, whole Hindi lines. 5,999 Hindi lines from 867 pages and 2,373 English lines from 407 pages (ICDAR 2024 test pages, which have no answers; only lines our own readers were not sure about, `src/pagecut.py`), 3,684 more office lines. Pack in total: 62,937 lines, 482 batches.

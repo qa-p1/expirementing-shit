@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Mini Pini labelling tool. Needs Python 3 and Pillow (pip install pillow).
 
-  python3 work.py take NAME      take the next free batch and draw its sheets (NAME: any name for the worker)
-  python3 work.py check BATCH    check the answers of a batch, e.g. check 12
+  python3 work.py take NAME 3    take the next 3 free batches and draw their sheets (NAME: any name for the worker)
+  python3 work.py check BATCH    check the answers of one or more batches, e.g. check 12 13 14
   python3 work.py unsure NAME    second round: collect the unsure lines and draw them on sheets, up to 6 sheets at a time
   python3 work.py checkfix ROUND check the corrections of a second-round set, e.g. checkfix 3
   python3 work.py status         how much is done
@@ -12,9 +12,9 @@ import sys, os, json, gzip, io, glob, re, zipfile, time, difflib
 D = os.path.dirname(os.path.abspath(__file__)); os.chdir(D)
 for d in ('answers', 'fixes', 'claims', 'sheets'): os.makedirs(d, exist_ok=True)
 IX = json.load(gzip.open('pack/index.json.gz'))      # sheets: [kind, [[file, offset, length, w, h], ...]]
-S = IX['sheets']; PER = IX['per_batch']; NB = (len(S) + PER - 1) // PER
-KIND = {'office': 'English handwriting from old office scans', 'photo': 'English handwriting from phone photos', 'hindi': 'Hindi words (a few are English or numbers)'}
-sheets_of = lambda b: range((b - 1) * PER + 1, min(b * PER, len(S)) + 1)
+S = IX['sheets']; PER = IX['per_batch']; OLD = IX.get('more', len(S)); NO = (OLD + PER - 1) // PER; NB = NO + (len(S) - OLD + PER - 1) // PER
+KIND = {'office': 'English handwriting from old office scans', 'photo': 'English handwriting from phone photos', 'hindi': 'Hindi words (a few are English or numbers)', 'line_hi': 'whole lines of Hindi handwriting', 'line_en': 'whole lines of English handwriting'}
+sheets_of = lambda b: range((b - 1) * PER + 1, min(b * PER, OLD) + 1) if b <= NO else range(OLD + (b - NO - 1) * PER + 1, min(OLD + (b - NO) * PER, len(S)) + 1)   # sheets added later start a batch of their own
 
 def picture(p):
     from PIL import Image
@@ -64,7 +64,8 @@ def claim(kind, n, who):
 
 sheet_done = lambda s: os.path.exists(f'answers/s{s:04d}.txt')
 
-def take(who):
+def take(who, many=1):
+    got = 0
     for b in range(1, NB + 1):
         todo = [s for s in sheets_of(b) if not sheet_done(s)]
         mine = os.path.exists(f'claims/b{b:04d}') and open(f'claims/b{b:04d}').read() == who
@@ -73,8 +74,9 @@ def take(who):
             print(f'Batch {b} of {NB}. Look at each picture, then write one answer file per picture:')
             for s in todo:
                 k, I = S[s - 1]; f = f'sheets/s{s:04d}.png'; print(f'  {D}/{f}  ->  {D}/answers/s{s:04d}.txt   numbers 1 to {len(I)}, {KIND[k]}')
-            print(f'Then run: python3 work.py check {b}'); return
-    print('ALL BATCHES ARE TAKEN. Run: python3 work.py status')
+            print(f'Then run: python3 work.py check {b}'); got += 1
+            if got >= many: return
+    if not got: print('ALL BATCHES ARE TAKEN. Run: python3 work.py status')
 
 def check(b):
     ok = True
@@ -147,6 +149,8 @@ import signal
 if hasattr(signal, 'SIGPIPE'): signal.signal(signal.SIGPIPE, signal.SIG_DFL)
 a = sys.argv[1:]
 if not a or a[0] not in ('take', 'check', 'unsure', 'checkfix', 'status', 'export'): print(__doc__)
-elif a[0] in ('take', 'unsure'): globals()[a[0]](a[1] if len(a) > 1 else 'one')
-elif a[0] in ('check', 'checkfix'): globals()[a[0]](int(a[1]))
+elif a[0] == 'take': take(a[1] if len(a) > 1 else 'one', int(a[2]) if len(a) > 2 else 1)
+elif a[0] == 'unsure': unsure(a[1] if len(a) > 1 else 'one')
+elif a[0] == 'check': [check(int(b)) for b in a[1:]]
+elif a[0] == 'checkfix': checkfix(int(a[1]))
 else: globals()[a[0]]()
