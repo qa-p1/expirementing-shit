@@ -422,3 +422,15 @@ Letters wrong without punctuation and capitals, Sonnet / Mini Pini: all English 
 
 ### Correction: Sonnet is better in Hindi too, or at least not worse
 The Hindi result above was measured against answer sheets that are sometimes wrong, and the owner doubted it. So 40 new random lines were judged by eye against the ink (capitals, spaces and punctuation ignored). Lines without a mistake, Sonnet / Mini Pini: English 18 / 13 of 20, Hindi 19 / 16 of 20. All 31 Hindi lines of the big test where the two differ were also judged by eye with the names hidden (some had been seen before, so not fully blind): Sonnet better 12, Mini Pini 9, too close 10. So Sonnet is a usable teacher for both languages; the Hindi lead is small.
+
+### A pack of 50,790 new lines for labelling
+Two rounds: a strong reader labels everything, a stronger one corrects all unsure lines in bulk. The pack lives in a private repository of its own; `labels/` here holds the tool, the answers of the 700 hidden check lines and the page every line comes from.
+
+| Part | Lines | Where from |
+|---|---|---|
+| English handwriting in office scans | 20,000 from 7,298 documents | `pixparse/idl-wds` (UCSF Industry Documents Library), `src/office.py` |
+| English handwriting in phone photos, two readers disagree | 10,090 from 1,676 pages | `arnaudstiegler/reddit_handwriting` |
+| Hindi words, our readers disagree | 20,000 | IIIT-INDIC-HW-WILD |
+| Check lines with answers typed by people | 700 | GNHK, ICDAR 2024 |
+
+`src/handprint.py` and `src/handprint2.py` tell handwriting from print (91% of the handwriting kept, 15% of the print let through, 95 lines marked by eye). Lines in other languages and pictures that stand in an exam are left out (`src/duetpack.py`).
