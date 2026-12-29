@@ -396,6 +396,20 @@ function columns(R) {
   return C;
 }
 
+// is this really a table, and not a drawing, a formula or a sentence with wide gaps? (same as regular() in src/minipini.py)
+function regular(T, C) {
+  const full = T.filter(r => r.length >= 3), P = full.flat(), H = med(P.map(g => g.h));
+  if ((T.slice(0, 3).flat().map(g => g.text).join(' ').match(HEADS) || []).length >= 2 || (P.map(g => g.text).join(' ').match(/\d\.\d\d(?!\d)/g) || []).length >= 4) return true;
+  if (full.length < 3 || P.filter(g => !/[\p{L}\p{N}\p{M}]/u.test(g.text)).length >= .25 * P.length) return false;
+  const col = new Map(); let n = 0, ok = 0;
+  full.forEach((r, i) => r.forEach(g => { let k = 0, b = -1e9; C.forEach((c, j) => { const v = Math.min(g.x1, c[1]) - Math.max(g.x0, c[0]); if (v > b) { b = v; k = j; } }); if (!col.has(k)) col.set(k, new Map()); const q = col.get(k), o = q.get(i) || [g.x0, g.x1]; q.set(i, [Math.min(o[0], g.x0), Math.max(o[1], g.x1)]); }));
+  for (const q of col.values()) {
+    const V = [...q.values()]; n += V.length; if (V.length < 2) continue;
+    ok += Math.max(...[v => v[0], v => v[1], v => (v[0] + v[1]) / 2].map(f => { const m = med(V.map(f)); return V.filter(v => Math.abs(f(v) - m) <= .8 * H).length; }));
+  }
+  return n >= .5 * full.length * C.length && ok >= .8 * n;
+}
+
 function tables(R) {
   const out = [];
   for (let i = 0; i < R.length;) {
@@ -408,7 +422,7 @@ function tables(R) {
     const full = R.slice(i, last + 1).filter(r => r.length >= 3);
     if (full.length >= 2) {
       const C = columns(full), L = full.flat().map(g => g.text.length);
-      if (C.length >= 3 && L.reduce((a, b) => a + b) / L.length < 28 && med(full.map(r => r.length)) >= .6 * C.length) { out.push([i, last, C]); i = last + 1; continue; }
+      if (C.length >= 3 && L.reduce((a, b) => a + b) / L.length < 28 && med(full.map(r => r.length)) >= .6 * C.length && regular(R.slice(i, last + 1), C)) { out.push([i, last, C]); i = last + 1; continue; }
     }
     i++;
   }
